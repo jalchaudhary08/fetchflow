@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FetchFlow — Client Document Collection & Auto-Chaser Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#05060B',
+            surface: '#0C0F1A',
+            panel: '#111627',
+            indigoGlow: '#6366F1',
+            violetGlow: '#A855F7',
+            emeraldGlow: '#10B981',
+            cyanGlow: '#06B6D4',
+          },
+          animation: {
+            'float-slow': 'floatSlow 6s ease-in-out infinite',
+            'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+            'shimmer': 'shimmer 2.4s linear infinite',
+            'spin-slow': 'spin 12s linear infinite',
+          },
+          keyframes: {
+            floatSlow: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-10px)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { opacity: '0.6', transform: 'scale(1)' },
+              '50%': { opacity: '1', transform: 'scale(1.04)' },
+            },
+            shimmer: {
+              '0%': { backgroundPosition: '-200% 0' },
+              '100%': { backgroundPosition: '200% 0' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg-base: #05060B;
+      --card-bg: rgba(13, 17, 30, 0.72);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --spotlight-color: rgba(99, 102, 241, 0.16);
+    }
+    html:not(.dark) {
+      --bg-base: #F8FAFC;
+      --card-bg: rgba(255, 255, 255, 0.84);
+      --card-border: rgba(15, 23, 42, 0.09);
+      --spotlight-color: rgba(99, 102, 241, 0.1);
+    }
+    body {
+      background-color: var(--bg-base);
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Cinematic Preloader */
+    #preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 45%, #12172E 0%, #05060B 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #preloader.preloader-done {
+      opacity: 0;
+      transform: translateY(-16px) scale(1.02);
+      pointer-events: none;
+    }
+    .cube-scene {
+      width: 68px;
+      height: 68px;
+      perspective: 600px;
+    }
+    .cube-3d {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      animation: rotateCube 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+    .cube-face {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(129, 140, 248, 0.6);
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(168, 85, 247, 0.12));
+      box-shadow: 0 0 28px rgba(99, 102, 241, 0.28), inset 0 0 18px rgba(168, 85, 247, 0.2);
+      backdrop-filter: blur(8px);
+    }
+    .cube-face.front  { transform: translateZ(34px); }
+    .cube-face.back   { transform: rotateY(180deg) translateZ(34px); }
+    .cube-face.right  { transform: rotateY(90deg) translateZ(34px); }
+    .cube-face.left   { transform: rotateY(-90deg) translateZ(34px); }
+    .cube-face.top    { transform: rotateX(90deg) translateZ(34px); }
+    .cube-face.bottom { transform: rotateX(-90deg) translateZ(34px); }
+    @keyframes rotateCube {
+      0%   { transform: rotateX(-22deg) rotateY(0deg); }
+      50%  { transform: rotateX(22deg) rotateY(180deg); }
+      100% { transform: rotateX(-22deg) rotateY(360deg); }
+    }
+
+    /* Three.js Canvas */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Scroll Progress Bar */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2.5px;
+      width: 0%;
+      z-index: 100;
+      background: linear-gradient(90deg, #6366F1, #A855F7, #06B6D4, #10B981);
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.8);
+      transition: width 0.08s linear;
+    }
+
+    /* Glass & Spotlight Bento Cards */
+    .glass-card {
+      position: relative;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .glass-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--spotlight-color), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    .glass-card:hover::before {
+      opacity: 1;
+    }
+    .glass-card:hover {
+      border-color: rgba(129, 140, 248, 0.35);
+      box-shadow: 0 20px 50px -15px rgba(99, 102, 241, 0.18);
+    }
+
+    /* 3D Perspective Tilt */
+    .tilt-card {
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    /* Scroll Reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Gradient Text */
+    .text-gradient {
+      background: linear-gradient(135deg, #FFFFFF 0%, #C7D2FE 42%, #818CF8 72%, #34D399 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    html:not(.dark) .text-gradient {
+      background: linear-gradient(135deg, #0F172A 0%, #4F46E5 50%, #059669 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.32); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.55); }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(99, 102, 241, 0.2);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366F1, #A855F7);
+      border: 2px solid #fff;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
+    }
+
+    /* Ambient Mesh Orbs */
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.24;
+    }
+    html:not(.dark) .ambient-orb { opacity: 0.14; }
+  </style>
+</head>
+<body class="text-slate-100 dark:text-slate-100 antialiased selection:bg-indigo-500/40 selection:text-white">
+  <!-- Cinematic 3D Preloader -->
+  <div id="preloader" role="status" aria-label="Loading FetchFlow">
+    <div class="cube-scene mb-8">
+      <div class="cube-3d">
+        <div class="cube-face front flex items-center justify-center">
+          <svg class="w-7 h-7 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="m9 15 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="cube-face back"></div>
+        <div class="cube-face right"></div>
+        <div class="cube-face left"></div>
+        <div class="cube-face top"></div>
+        <div class="cube-face bottom"></div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2.5 mb-3">
+      <span class="font-display text-2xl font-extrabold tracking-tight text-white">Fetch<span class="text-indigo-400">Flow</span></span>
+      <span class="px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300">v2.6</span>
+    </div>
+    <p id="loader-status" class="text-xs font-mono text-slate-400 tracking-wider uppercase mb-4">Initializing 3D Workspace...</p>
+    <div class="w-56 h-1.5 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+      <div id="loader-bar" class="h-full w-0 bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-150"></div>
+    </div>
+    <div id="loader-pct" class="mt-2 text-[11px] font-mono text-indigo-300">0%</div>
+  </div>
+
+  <!-- Scroll Progress Indicator -->
+  <div id="scroll-progress"></div>
+
+  <!-- Three.js 3D Particle & Wireframe Background -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Ambient Mesh Glows -->
+  <div class="ambient-orb w-[480px] h-[480px] bg-indigo-600 -top-24 -left-24"></div>
+  <div class="ambient-orb w-[420px] h-[420px] bg-violet-600 top-1/3 -right-28"></div>
+  <div class="ambient-orb w-[380px] h-[380px] bg-emerald-500 bottom-0 left-1/4"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[120] flex flex-col gap-2.5 max-w-sm pointer-events-none"></div>
+
+  <!-- Main Content Layer -->
+  <div class="relative z-10 min-h-screen text-slate-900 dark:text-slate-100">
+
+    <!-- Sticky Glass Navbar -->
+    <header class="sticky top-0 z-50 border-b border-slate-200/70 dark:border-white/[0.07] bg-white/75 dark:bg-[#05060B]/75 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="#hero" class="flex items-center gap-2.5 group">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-lg shadow-indigo-500/25">
+            <div class="w-full h-full rounded-[10px] bg-obsidian flex items-center justify-center">
+              <svg class="w-5 h-5 text-indigo-300 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="m9 15 2 2 4-4"/>
+              </svg>
+            </div>
+          </div>
+          <span class="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Fetch<span class="text-indigo-500 dark:text-indigo-400">Flow</span></span>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <a href="#features" class="hover:text-indigo-500 dark:hover:text-white transition-colors">Features</a>
+          <a href="#live-sandbox" class="hover:text-indigo-500 dark:hover:text-white transition-colors flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Live Demo
+          </a>
+          <a href="#roi-calculator" class="hover:text-indigo-500 dark:hover:text-white transition-colors">ROI Calculator</a>
+          <a href="#pricing" class="hover:text-indigo-500 dark:hover:text-white transition-colors">Pricing</a>
+          <a href="#faq" class="hover:text-indigo-500 dark:hover:text-white transition-colors">FAQ</a>
+        </nav>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-2.5">
+          <button id="theme-toggle" type="button" aria-label="Toggle dark and light theme" class="p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 transition-colors">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          </button>
+          <a href="#live-sandbox" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-white/15 hover:border-indigo-400/60 text-slate-800 dark:text-slate-100 transition-all">
+            Try Demo
+          </a>
+          <button id="nav-early-access-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-600 hover:brightness-110 text-white shadow-lg shadow-indigo-500/25 transition-all active:scale-95">
+            <span>Early Access</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="mobile-menu-btn" type="button" aria-label="Open menu" class="md:hidden p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white/5 text-slate-700 dark:text-slate-200">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Menu -->
+      <div id="mobile-menu" class="hidden md:hidden border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#080A12]/95 backdrop-blur-xl px-4 py-4 space-y-2">
+        <a href="#features" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium hover:bg-indigo-500/10">Features</a>
+        <a href="#live-sandbox" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium hover:bg-indigo-500/10">Live Interactive Demo</a>
+        <a href="#roi-calculator" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium hover:bg-indigo-500/10">ROI Calculator</a>
+        <a href="#pricing" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium hover:bg-indigo-500/10">Pricing</a>
+        <a href="#faq" class="mobile-nav-link block px-3 py-2 rounded-lg text-sm font-medium hover:bg-indigo-500/10">FAQ</a>
+      </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section id="hero" class="relative pt-14 pb-20 sm:pt-20 sm:pb-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="grid lg:grid-cols-12 gap-12 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-6 space-y-6 reveal visible">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-semibold tracking-wide">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Founding Beta Open • Built for Agencies, CAs & Consultants
+          </div>
+
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]">
+            Stop Chasing Clients for <span class="text-gradient">Documents.</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-xl">
+            Replace messy email threads and WhatsApp file chaos with one passwordless magic-link portal. FetchFlow validates uploads with AI Pre-Check, auto-renames every file, and sends polite reminders until everything is approved.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3.5 pt-2">
+            <a href="#live-sandbox" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 hover:brightness-110 text-white font-semibold text-sm shadow-xl shadow-indigo-500/30 transition-all active:scale-95">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+              Launch Live Portal Demo
+            </a>
+            <button id="hero-early-access-btn" type="button" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl border border-slate-300 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:border-indigo-400/60 text-slate-900 dark:text-white font-semibold text-sm backdrop-blur-md transition-all active:scale-95">
+              <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400"></i>
+              Claim 50% Founding Discount
+            </button>
+          </div>
+
+          <!-- Honest Trust Strip (Capabilities, not fake user counts) -->
+          <div class="pt-4 grid grid-cols-3 gap-4 border-t border-slate-200 dark:border-white/10 max-w-lg">
+            <div>
+              <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <i data-lucide="zap" class="w-4 h-4 text-indigo-400"></i> Zero Login
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">1-click client magic link</p>
+            </div>
+            <div>
+              <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> AI Pre-Check
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Catches blurry scans live</p>
+            </div>
+            <div>
+              <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-violet-400"></i> Auto-Chaser
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Email + WhatsApp stops on upload</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 3D Interactive Floating Portal Card -->
+        <div class="lg:col-span-6 reveal visible">
+          <div id="hero-tilt-card" class="tilt-card glass-card rounded-3xl p-5 sm:p-6 shadow-2xl shadow-indigo-500/15 border border-indigo-500/25">
+            <!-- Top Window Bar -->
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 dark:border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80"></span>
+                <span class="ml-2 px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-[11px] font-mono text-slate-500 dark:text-slate-400">portal.fetchflow.app/acme-q4</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">Interactive Preview</span>
+            </div>
+
+            <!-- Client Header + Progress -->
+            <div class="flex items-center justify-between gap-4 mb-5">
+              <div>
+                <p class="text-[11px] font-mono uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Sample Client Checklist</p>
+                <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Acme Studio — Q4 Onboarding</h3>
+              </div>
+              <div class="text-right">
+                <div id="hero-progress-text" class="font-display text-2xl font-extrabold text-emerald-500 dark:text-emerald-400">67%</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Click item to toggle</p>
+              </div>
+            </div>
+
+            <!-- Animated Progress Bar -->
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden mb-5">
+              <div id="hero-progress-bar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-500" style="width: 67%"></div>
+            </div>
+
+            <!-- Interactive Mini Checklist Items -->
+            <div id="hero-checklist" class="space-y-2.5"></div>
+
+            <!-- Bottom Auto-Reminder Pill -->
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+                <span>Auto-chaser armed: <strong>Email + WhatsApp</strong> every 48h</span>
+              </div>
+              <a href="#live-sandbox" class="font-semibold text-indigo-500 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                Open Full Sandbox <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENTO FEATURES SECTION -->
+    <section id="features" class="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-14 reveal">
+        <p class="text-xs font-mono uppercase tracking-widest text-indigo-500 dark:text-indigo-400 mb-2">Engineered for Zero Friction</p>
+        <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Every Feature Solves a Real Chasing Bottleneck</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-400 text-sm sm:text-base">No bloated CRM menus. Just high-velocity document collection with smart automation built in.</p>
+      </div>
+
+      <div class="grid md:grid-cols-12 gap-5">
+        <!-- Bento 1: AI Document Pre-Check (Interactive!) -->
+        <div class="md:col-span-7 glass-card rounded-3xl p-6 sm:p-7 reveal">
+          <div class="flex items-start justify-between gap-4 mb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/25 mb-3">
+                <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i> AI Pre-Check Guard
+              </span>
+              <h3 class="font-display text-xl font-bold">Reject Blurry Photos Before They Reach You</h3>
+              <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">FetchFlow inspects resolution, file format, and readability on upload so clients fix mistakes instantly.</p>
+            </div>
+          </div>
+
+          <!-- Interactive Pre-Check Simulator -->
+          <div class="mt-5 p-4 rounded-2xl bg-slate-100/80 dark:bg-black/40 border border-slate-200 dark:border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-mono text-slate-500 dark:text-slate-400">Test Live Pre-Check Engine:</span>
+              <div class="flex gap-2">
+                <button id="sim-blurry-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition-colors">
+                  Test Blurry Photo
+                </button>
+                <button id="sim-clean-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors">
+                  Test Crisp PDF
+                </button>
+              </div>
+            </div>
+            <div id="precheck-output" class="p-3.5 rounded-xl bg-white dark:bg-surface border border-slate-200 dark:border-white/10 flex items-center gap-3 text-xs sm:text-sm">
+              <div class="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="font-semibold text-emerald-600 dark:text-emerald-400">Passed Pre-Check — Ready to Submit</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">Sharp text detected (300 DPI) • Valid PDF • 1.4 MB • No missing pages</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento 2: Live Auto-Renaming Engine -->
+        <div class="md:col-span-5 glass-card rounded-3xl p-6 sm:p-7 reveal">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 mb-3">
+            <i data-lucide="file-cog" class="w-3.5 h-3.5"></i> Smart Auto-Rename
+          </span>
+          <h3 class="font-display text-xl font-bold">Goodbye <code class="text-indigo-400 font-mono text-base">IMG_4821.jpg</code></h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">Every uploaded file is automatically renamed using your workspace pattern.</p>
+
+          <div class="mt-5 space-y-3">
+            <div>
+              <label for="rename-input" class="block text-[11px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Client's Messy Filename</label>
+              <input id="rename-input" type="text" value="WhatsApp Image 2026-12-07.pdf" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div class="flex items-center justify-center text-indigo-400">
+              <i data-lucide="arrow-down" class="w-4 h-4"></i>
+            </div>
+            <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30">
+              <div class="text-[10px] font-mono uppercase text-indigo-500 dark:text-indigo-300 mb-1">Auto-Saved As</div>
+              <div id="rename-output" class="font-mono text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-200 break-all">AcmeCorp_BankStatement_Dec2026.pdf</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento 3: Multi-Channel Auto-Chaser -->
+        <div class="md:col-span-4 glass-card rounded-3xl p-6 reveal">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 dark:text-amber-300 flex items-center justify-center mb-4 border border-amber-500/25">
+            <i data-lucide="clock-4" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold">Polite Auto-Chaser</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">Schedule Email & WhatsApp nudges (Day 2, Day 5, Day 7). Reminders stop the exact second the client uploads.</p>
+          <div class="mt-4 flex items-center gap-2 text-xs font-mono text-emerald-600 dark:text-emerald-400">
+            <i data-lucide="check" class="w-4 h-4"></i> Zero awkward follow-up calls
+          </div>
+        </div>
+
+        <!-- Bento 4: Audit Trail & 1-Click Approval -->
+        <div class="md:col-span-4 glass-card rounded-3xl p-6 reveal">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 dark:text-emerald-300 flex items-center justify-center mb-4 border border-emerald-500/25">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold">1-Click Approve or Request Fix</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">Approve clean files or reject a single item with one comment — only that item re-opens for your client.</p>
+          <div class="mt-4 flex items-center gap-2 text-xs font-mono text-indigo-600 dark:text-indigo-300">
+            <i data-lucide="history" class="w-4 h-4"></i> Full timestamped audit log
+          </div>
+        </div>
+
+        <!-- Bento 5: Fair Pricing vs Incumbents -->
+        <div class="md:col-span-4 glass-card rounded-3xl p-6 reveal">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-500 dark:text-indigo-300 flex items-center justify-center mb-4 border border-indigo-500/25">
+            <i data-lucide="trending-down" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold">70% Lower Than Legacy Tools</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">Content Snare starts at $35–$42/mo with no free plan and locks branding at $71+/mo. FetchFlow starts free.</p>
+          <div class="mt-4 flex items-center gap-2 text-xs font-mono text-violet-600 dark:text-violet-300">
+            <i data-lucide="globe" class="w-4 h-4"></i> USD & localized INR pricing
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FULL INTERACTIVE SANDBOX (AGENCY DASHBOARD + CLIENT MAGIC-LINK PORTAL) -->
+    <section id="live-sandbox" class="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 reveal">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 mb-3">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Interactive Product Sandbox (Sample Data)
+          </span>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Test Both Sides of FetchFlow Live</h2>
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2 max-w-2xl">
+            Switch between the <strong>Agency / CA Dashboard</strong> and the <strong>Client Magic-Link Portal</strong>. Upload files, approve/reject items, create new requests, or trigger auto-reminders — every button works.
+          </p>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="inline-flex p-1.5 rounded-2xl bg-slate-200/80 dark:bg-white/5 border border-slate-300 dark:border-white/10 self-start">
+          <button id="view-agency-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 inline mr-1.5 -mt-0.5"></i>Agency View
+          </button>
+          <button id="view-client-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="link-2" class="w-4 h-4 inline mr-1.5 -mt-0.5"></i>Client Portal View
+          </button>
+        </div>
+      </div>
+
+      <!-- Sandbox App Shell -->
+      <div class="glass-card rounded-3xl border border-indigo-500/25 shadow-2xl overflow-hidden reveal">
+        <!-- App Topbar -->
+        <div class="px-5 py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-black/30 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono text-xs font-semibold" id="sandbox-mode-badge">WORKSPACE: AGENCY ADMIN</span>
+            <span class="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">All changes stay synced across both views in real time</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="new-request-open-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition-all active:scale-95">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Client Request
+            </button>
+          </div>
+        </div>
+
+        <!-- AGENCY VIEW -->
+        <div id="agency-view" class="p-5 sm:p-6">
+          <!-- KPI Summary Row (Derived dynamically from state) -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+            <div class="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10">
+              <div class="text-xs text-slate-500 dark:text-slate-400">Active Requests</div>
+              <div id="stat-total" class="font-display text-2xl font-extrabold mt-1">3</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10">
+              <div class="text-xs text-slate-500 dark:text-slate-400">Docs Approved</div>
+              <div id="stat-approved" class="font-display text-2xl font-extrabold text-emerald-500 dark:text-emerald-400 mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10">
+              <div class="text-xs text-slate-500 dark:text-slate-400">Pending Review</div>
+              <div id="stat-review" class="font-display text-2xl font-extrabold text-indigo-500 dark:text-indigo-400 mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10">
+              <div class="text-xs text-slate-500 dark:text-slate-400">Reminders Sent</div>
+              <div id="stat-reminders" class="font-display text-2xl font-extrabold text-amber-500 dark:text-amber-400 mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Filter & Search Bar -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div class="flex flex-wrap gap-2" id="filter-pills">
+              <button type="button" data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white">All</button>
+              <button type="button" data-filter="pending" class="filter-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-white/5 text-slate-700 dark:text-slate-300">Waiting on Client</button>
+              <button type="button" data-filter="review" class="filter-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-white/5 text-slate-700 dark:text-slate-300">Needs Review</button>
+              <button type="button" data-filter="completed" class="filter-pill px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-white/5 text-slate-700 dark:text-slate-300">Completed</button>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="request-search" type="text" placeholder="Search client or project..." class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-xs focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Split Layout: Requests List + Selected Request Inspector -->
+          <div class="grid lg:grid-cols-12 gap-5">
+            <div id="requests-list" class="lg:col-span-5 space-y-3"></div>
+            <div id="request-inspector" class="lg:col-span-7 p-5 rounded-2xl bg-slate-100/70 dark:bg-black/35 border border-slate-200 dark:border-white/10"></div>
+          </div>
+        </div>
+
+        <!-- CLIENT MAGIC-LINK PORTAL VIEW -->
+        <div id="client-view" class="hidden p-5 sm:p-8 bg-gradient-to-b from-indigo-500/[0.04] to-transparent">
+          <div class="max-w-3xl mx-auto">
+            <!-- Client Portal Header -->
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-200 dark:border-white/10">
+              <div>
+                <div class="flex items-center gap-2 mb-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">Magic Link Active • No Password Required</span>
+                </div>
+                <h3 id="client-portal-title" class="font-display text-2xl font-extrabold">Client Portal</h3>
+                <p id="client-portal-subtitle" class="text-sm text-slate-600 dark:text-slate-400 mt-1">Upload the requested items below. Files are checked & renamed automatically.</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <select id="client-switcher" aria-label="Select sample client portal" class="px-3 py-2 rounded-xl bg-white dark:bg-surface border border-slate-300 dark:border-white/15 text-xs font-semibold focus:outline-none focus:border-indigo-500"></select>
+              </div>
+            </div>
+
+            <!-- Progress Card -->
+            <div class="p-4 rounded-2xl bg-white/80 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 mb-6">
+              <div class="flex items-center justify-between text-xs font-semibold mb-2">
+                <span id="client-progress-label">0 of 0 documents completed</span>
+                <span id="client-progress-pct" class="text-indigo-500 dark:text-indigo-400 font-mono">0%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                <div id="client-progress-bar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Client Upload Checklist -->
+            <div id="client-checklist-container" class="space-y-3.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE ROI / TIME-SAVED CALCULATOR -->
+    <section id="roi-calculator" class="py-16 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+      <div class="glass-card rounded-3xl p-6 sm:p-10 border border-indigo-500/20 reveal">
+        <div class="grid md:grid-cols-12 gap-8 items-center">
+          <div class="md:col-span-7 space-y-6">
+            <div>
+              <span class="text-xs font-mono uppercase tracking-widest text-emerald-500 dark:text-emerald-400">Time & Margin Calculator</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-extrabold mt-1">How Much Time Do You Lose Chasing Files?</h2>
+              <p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5">Adjust the sliders to estimate your team's monthly document-chasing overhead.</p>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm font-semibold mb-2">
+                <label for="calc-clients">Clients onboarded / chased per month</label>
+                <span id="calc-clients-val" class="font-mono text-indigo-500 dark:text-indigo-400">12 clients</span>
+              </div>
+              <input id="calc-clients" type="range" min="2" max="80" value="12" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm font-semibold mb-2">
+                <label for="calc-mins">Minutes spent chasing & renaming per client</label>
+                <span id="calc-mins-val" class="font-mono text-indigo-500 dark:text-indigo-400">45 mins</span>
+              </div>
+              <input id="calc-mins" type="range" min="15" max="120" step="5" value="45" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm font-semibold mb-2">
+                <label for="calc-rate">Your billable hourly rate (USD)</label>
+                <span id="calc-rate-val" class="font-mono text-indigo-500 dark:text-indigo-400">$50 / hr</span>
+              </div>
+              <input id="calc-rate" type="range" min="10" max="200" step="5" value="50" class="w-full" />
+            </div>
+          </div>
+
+          <div class="md:col-span-5 p-6 rounded-2xl bg-gradient-to-br from-indigo-600/20 via-violet-600/15 to-emerald-500/10 border border-indigo-500/30 space-y-5">
+            <div>
+              <div class="text-xs font-mono uppercase text-slate-500 dark:text-slate-300">Estimated Time Saved / Month</div>
+              <div id="calc-hours-out" class="font-display text-4xl font-extrabold text-slate-900 dark:text-white mt-1">9.0 hrs</div>
+            </div>
+            <div class="pt-4 border-t border-slate-300/40 dark:border-white/10">
+              <div class="text-xs font-mono uppercase text-slate-500 dark:text-slate-300">Annual Billable Value Recovered</div>
+              <div id="calc-money-out" class="font-display text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">$5,400 / yr</div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">Hypothetical estimate assuming 100% of chasing time is reclaimed as billable work.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING SECTION (USD / INR + MONTHLY / YEARLY) -->
+    <section id="pricing" class="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-10 reveal">
+        <p class="text-xs font-mono uppercase tracking-widest text-indigo-500 dark:text-indigo-400 mb-2">Simple, Honest Pricing</p>
+        <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Start Free. Upgrade Only When You Scale.</h2>
+        <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">No auto-upgrade traps. Cancel in 2 clicks anytime.</p>
+
+        <!-- Currency & Billing Toggles -->
+        <div class="mt-7 flex flex-wrap items-center justify-center gap-4">
+          <div class="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-white/5 border border-slate-300 dark:border-white/10">
+            <button id="curr-usd-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition-all">USD ($)</button>
+            <button id="curr-inr-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all">INR (₹)</button>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-white/5 border border-slate-300 dark:border-white/10">
+            <button id="bill-monthly-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all">Monthly</button>
+            <button id="bill-yearly-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition-all">Yearly (Save 25%)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pricing-grid" class="grid md:grid-cols-3 gap-6 reveal"></div>
+    </section>
+
+    <!-- FAQ ACCORDION -->
+    <section id="faq" class="py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+      <div class="text-center mb-10 reveal">
+        <h2 class="font-display text-3xl font-extrabold">Frequently Asked Questions</h2>
+      </div>
+      <div id="faq-list" class="space-y-3 reveal"></div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="mt-16 border-t border-slate-200 dark:border-white/10 bg-white/60 dark:bg-black/30 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-white font-bold text-sm">F</div>
+          <div>
+            <div class="font-display font-bold text-slate-900 dark:text-white">FetchFlow</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Client Document Collection & Auto-Chaser SaaS</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <a href="#features" class="hover:text-indigo-500 transition-colors">Features</a>
+          <a href="#live-sandbox" class="hover:text-indigo-500 transition-colors">Live Demo</a>
+          <a href="#roi-calculator" class="hover:text-indigo-500 transition-colors">ROI Calculator</a>
+          <a href="#pricing" class="hover:text-indigo-500 transition-colors">Pricing</a>
+        </div>
+        <button id="footer-early-access-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all">
+          Join Founding Beta
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL 1: NEW CLIENT REQUEST -->
+  <div id="new-request-modal" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-[#0D111E] border border-slate-200 dark:border-white/15 p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
+        <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Create New Client Request</h3>
+        <button id="close-new-request-btn" type="button" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="new-request-form" class="mt-4 space-y-4">
+        <div>
+          <label for="nr-client" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Client Name / Company</label>
+          <input id="nr-client" type="text" required placeholder="e.g., Nova Retail Pvt Ltd" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="nr-title" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Request Title</label>
+          <input id="nr-title" type="text" required placeholder="e.g., Monthly GST & Bank Statements" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="nr-items" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Checklist Items (comma-separated)</label>
+          <input id="nr-items" type="text" required value="Bank Statement PDF, GST Return Copy, Purchase Invoices ZIP" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="nr-channel" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Auto-Chaser Cadence</label>
+          <select id="nr-channel" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+            <option value="Email + WhatsApp every 48h">Email + WhatsApp every 48h</option>
+            <option value="Email every 3 days">Email every 3 days</option>
+            <option value="WhatsApp gentle nudge every 24h">WhatsApp gentle nudge every 24h</option>
+          </select>
+        </div>
+        <div class="pt-2 flex justify-end gap-2.5">
+          <button id="cancel-new-request-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-300">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/25">Create & Generate Magic Link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: FOUNDING MEMBER EARLY ACCESS -->
+  <div id="early-access-modal" class="fixed inset-0 z-[110] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-[#0D111E] border border-indigo-500/30 p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
+        <div>
+          <span class="text-[11px] font-mono uppercase text-emerald-500 dark:text-emerald-400">Founding Member Offer</span>
+          <h3 class="font-display text-xl font-bold text-slate-900 dark:text-white">Reserve Early Access</h3>
+        </div>
+        <button id="close-ea-btn" type="button" aria-label="Close modal" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="early-access-form" class="mt-4 space-y-4">
+        <div id="ea-plan-banner" class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+          Selected Plan: Starter Plan (50% Founding Discount Eligible)
+        </div>
+        <div>
+          <label for="ea-email" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Work Email</label>
+          <input id="ea-email" type="email" required placeholder="founder@youragency.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="ea-role" class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Your Business Type</label>
+          <select id="ea-role" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-black/40 border border-slate-300 dark:border-white/15 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+            <option>Web / Marketing Agency</option>
+            <option>Accountant / CA / Bookkeeper</option>
+            <option>Freelancer / Consultant</option>
+            <option>Law / Mortgage / Real Estate Firm</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 hover:brightness-110 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition-all">
+          Lock In Founding Access
+        </button>
+        <p class="text-[11px] text-center text-slate-500 dark:text-slate-400">Demo mode: saves locally in your browser session (no real charge).</p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. CINEMATIC PRELOADER SEQUENCE
+      // ==========================================
+      const preloader = document.getElementById('preloader');
+      const loaderBar = document.getElementById('loader-bar');
+      const loaderPct = document.getElementById('loader-pct');
+      const loaderStatus = document.getElementById('loader-status');
+      const steps = [
+        { pct: 28, text: 'Initializing 3D Mesh Canvas...' },
+        { pct: 64, text: 'Calibrating AI Pre-Check Engine...' },
+        { pct: 92, text: 'Syncing Interactive Portal...' },
+        { pct: 100, text: 'Workspace Ready' }
+      ];
+      let stepIdx = 0;
+      const loaderTimer = setInterval(() => {
+        if (stepIdx < steps.length) {
+          loaderBar.style.width = steps[stepIdx].pct + '%';
+          loaderPct.textContent = steps[stepIdx].pct + '%';
+          loaderStatus.textContent = steps[stepIdx].text;
+          stepIdx++;
+        } else {
+          clearInterval(loaderTimer);
+          setTimeout(() => {
+            preloader.classList.add('preloader-done');
+            setTimeout(() => { preloader.style.display = 'none'; }, 700);
+          }, 180);
+        }
+      }, 220);
+
+      // ==========================================
+      // 2. THREE.JS INTERACTIVE 3D BACKGROUND
+      // ==========================================
+      function initThreeBackground() {
+        if (typeof THREE === 'undefined') return;
+        const canvas = document.getElementById('bg-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 32;
+
+        // Glowing Wireframe Icosahedron
+        const icoGeo = new THREE.IcosahedronGeometry(9.5, 1);
+        const icoMat = new THREE.MeshBasicMaterial({
+          color: 0x6366f1,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.14
+        });
+        const icoMesh = new THREE.Mesh(icoGeo, icoMat);
+        icoMesh.position.set(11, 2, -6);
+        scene.add(icoMesh);
+
+        // Floating Particle Field
+        const count = 420;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const palette = [
+          new THREE.Color(0x6366f1),
+          new THREE.Color(0xa855f7),
+          new THREE.Color(0x06b6d4),
+          new THREE.Color(0x10b981)
+        ];
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = (Math.random() - 0.5) * 90;
+          positions[i * 3 + 1] = (Math.random() - 0.5) * 70;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 50;
+          const c = palette[i % palette.length];
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+        const partGeo = new THREE.BufferGeometry();
+        partGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        partGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const partMat = new THREE.PointsMaterial({
+          size: 0.28,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.7
+        });
+        const particles = new THREE.Points(partGeo, partMat);
+        scene.add(particles);
+
+        let targetX = 0, targetY = 0;
+        window.addEventListener('mousemove', (e) => {
+          targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+          targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+        });
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() {
+          requestAnimationFrame(animate);
+          icoMesh.rotation.x += 0.0022;
+          icoMesh.rotation.y += 0.0032;
+          particles.rotation.y += 0.0008;
+          particles.rotation.x += 0.0004;
+          camera.position.x += (targetX * 2.5 - camera.position.x) * 0.04;
+          camera.position.y += (-targetY * 1.8 - camera.position.y) * 0.04;
+          camera.lookAt(scene.position);
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+      initThreeBackground();
+
+      // ==========================================
+      // 3. SCROLL PROGRESS, REVEAL & SPOTLIGHT TILT
+      // ==========================================
+      const scrollBar = document.getElementById('scroll-progress');
+      window.addEventListener('scroll', () => {
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? (window.scrollY / docH) * 100 : 0;
+        scrollBar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+      });
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      }, { threshold: 0.1 });
+      document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+      // Cursor Spotlight on Glass Cards
+      document.querySelectorAll('.glass-card').forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
+          card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
+        });
+      });
+
+      // 3D Tilt on Hero Preview Card
