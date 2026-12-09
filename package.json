@@ -1,0 +1,10 @@
+{
+  "name": "fetchflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FetchFlow production hardening and validation scripts",
+  "scripts": {
+    "test": "node scripts/validate-html.mjs",
+    "check": "npm test"
+  }
+}
