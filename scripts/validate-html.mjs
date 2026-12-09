@@ -12,18 +12,20 @@ if (!/<head\b/i.test(html) || !/<body\b/i.test(html)) {
   errors.push("HTML document must include head and body elements.");
 }
 
-const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map((m) => m[1]);
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+const staticMarkup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+const ids = [...staticMarkup.matchAll(/\bid=["']([^"']+)["']/gi)].map((m) => m[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
-for (const id of [...new Set(duplicates)]) errors.push("Duplicate HTML id: " + id);
+for (const id of [...new Set(duplicates)]) errors.push("Duplicate static HTML id: " + id);
 
-const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+const inlineScripts = scripts
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 
-if (scripts.length === 0) errors.push("No inline application scripts were found.");
+if (inlineScripts.length === 0) errors.push("No inline application scripts were found.");
 
-for (let i = 0; i < scripts.length; i++) {
+for (let i = 0; i < inlineScripts.length; i++) {
   const result = spawnSync(process.execPath, ["--check"], {
-    input: scripts[i][2],
+    input: inlineScripts[i][2],
     encoding: "utf8",
   });
   if (result.status !== 0) {
@@ -36,4 +38,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log("FetchFlow validation passed: " + html.length + " HTML characters, " + scripts.length + " inline scripts, " + ids.length + " IDs checked.");
+console.log("FetchFlow validation passed: " + html.length + " HTML characters, " + inlineScripts.length + " inline scripts, " + ids.length + " static IDs checked.");
