@@ -14,7 +14,7 @@ if (!/<head\b/i.test(html) || !/<body\b/i.test(html)) {
 
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map((m) => m[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
-for (const id of [...new Set(duplicates)]) errors.push(\`Duplicate HTML id: \${id}\`);
+for (const id of [...new Set(duplicates)]) errors.push("Duplicate HTML id: " + id);
 
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
@@ -27,7 +27,7 @@ for (let i = 0; i < scripts.length; i++) {
     encoding: "utf8",
   });
   if (result.status !== 0) {
-    errors.push(\`Inline script \${i + 1} failed JavaScript syntax validation:\n\${result.stderr || result.stdout}\`);
+    errors.push("Inline script " + (i + 1) + " failed JavaScript syntax validation:\n" + (result.stderr || result.stdout));
   }
 }
 
@@ -36,4 +36,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(\`FetchFlow validation passed: \${html.length} HTML characters, \${scripts.length} inline scripts, \${ids.length} IDs checked.\`);
+console.log("FetchFlow validation passed: " + html.length + " HTML characters, " + scripts.length + " inline scripts, " + ids.length + " IDs checked.");
