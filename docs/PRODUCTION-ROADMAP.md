@@ -1,85 +1,144 @@
-# FetchFlow Production Roadmap
+# FetchFlow — Short Build Roadmap
 
-## Release rule
+Last updated: 10 December 2026
 
-Keep the existing `main` branch as the live prototype. Production work happens on `production-foundation` until a phase has passed its checks and is reviewed. Never claim a feature is production-ready based only on a UI demo.
+## Overall progress
 
-## Phase 0 — Repository and quality baseline
+**Current stage: Phase 0 — project foundation.**  
+**Completed phases: 0 of 7.**  
+We only mark a task complete after the code is committed and the relevant test/check passes. Progress is updated in this file after each phase.
 
-- [x] Preserve the existing prototype on `main`.
-- [x] Create isolated `production-foundation` branch.
-- [x] Add a repeatable HTML/inline-JavaScript validation command.
-- [x] Add GitHub Actions validation workflow.
-- [x] Document current security limitations.
-- [ ] Confirm CI passes on the latest branch commit.
+| Phase | Goal | Status |
+|---|---|---|
+| 0 | Safe project setup + basic automated checks | In progress |
+| 1 | Make the complete website work (frontend/demo mode) | Not started |
+| 2 | Login, database, real customer accounts and secure document handling | Not started |
+| 3 | Connect external APIs and automations | Not started |
+| 4 | Full security, testing, bug fixing and launch readiness | Not started |
+| 5 | Claude Code design upgrade and final polish | Not started |
+| 6 | Pilot customers and public launch | Not started |
 
-## Phase 1 — Backend foundation
+## Phase 0 — Safe foundation
 
-- [ ] Create a Supabase project in a suitable region.
-- [ ] Add environment variables to Vercel; never commit secrets.
-- [ ] Define workspaces, memberships, clients, requests, request items, documents, audit events, and notification jobs.
-- [ ] Enable Row Level Security (RLS) on every customer-owned table.
-- [ ] Add policies and tests proving one workspace cannot access another workspace's records.
-- [ ] Configure authentication and secure account recovery.
-- [ ] Add database migrations and a non-production test environment.
+- [x] Keep the current live prototype on `main`.
+- [x] Create a separate `production-foundation` development branch.
+- [x] Add an HTML and inline-JavaScript validation script.
+- [x] Add GitHub Actions CI workflow.
+- [x] Add a security-status document.
+- [x] First corrected validation run passed.
+- [ ] Confirm CI passes on the newest roadmap commit.
 
-## Phase 2 — Document security
+## Phase 1 — Make the whole website work first
 
-- [ ] Use private object storage buckets only.
-- [ ] Enforce upload authorization on the server.
-- [ ] Validate file size, allowed extensions, MIME type, and file signatures.
-- [ ] Generate short-lived signed download URLs only after authorization.
-- [ ] Add upload quotas, rate limits, and malware-scanning workflow.
-- [ ] Record upload, view, download, approval, rejection, and deletion events.
-- [ ] Define retention, deletion, and backup policies.
+**Goal:** Every visible screen, button, menu, form, tab and user flow should behave correctly in a safe demo environment. No real customer documents or sensitive data yet.
 
-## Phase 3 — Real client workflows
+- [ ] Audit every page, component, button, link, menu, form and modal.
+- [ ] Build a feature inventory and mark each control: works / broken / not implemented.
+- [ ] Fix navigation, responsive layouts and empty/loading/error states.
+- [ ] Make dashboard, client portal, document checklist, request creation, status changes, approval/rejection and reminder preview work end-to-end with demo data.
+- [ ] Make search, filters, sorting, pagination and settings behave correctly wherever shown.
+- [ ] Remove dead buttons, fake success messages, broken links and misleading feature claims.
+- [ ] Add form validation, confirmation dialogs and clear error messages.
+- [ ] Add automated tests for key interactions and mobile browser checks.
+- [ ] Complete a manual button-by-button test checklist.
 
-- [ ] Create requests on the server and persist all state.
-- [ ] Issue cryptographically secure, single-purpose, expiring client access tokens.
-- [ ] Store only token hashes server-side; support revocation and one-time use where appropriate.
-- [ ] Add upload, resubmission, approval, rejection, and completion state transitions.
-- [ ] Prevent clients from changing agency-only fields.
-- [ ] Add idempotency and concurrency protection.
+**Phase gate:** A user can complete the whole demo workflow from creating a request to viewing its status and approval result, without dead controls or fake external actions.
 
-## Phase 4 — Notifications
+## Phase 2 — Login, backend, database and real files
 
-- [ ] Select an email provider and verify sending domain.
-- [ ] Implement queued email delivery, retry policy, and delivery logs.
-- [ ] Add WhatsApp only after business/provider setup and template approval.
-- [ ] Stop reminders when a request is complete, paused, or revoked.
-- [ ] Add opt-out, quiet hours, rate limits, and duplicate-send protection.
+**Goal:** Turn the demo into a multi-user SaaS. This phase includes the backend APIs required for real login and persistent data.
 
-## Phase 5 — AI pre-check
+- [ ] Create the Supabase project.
+- [ ] Connect the project to Vercel using environment variables (never commit secrets).
+- [ ] Move the app from the current single HTML file to a maintainable Next.js structure.
+- [ ] Create database schema and migrations for workspaces, members, clients, requests, checklist items, documents, audit events and notification jobs.
+- [ ] Add signup, login, logout, password reset and session handling.
+- [ ] Add workspace/tenant isolation and Row Level Security (RLS) on every customer-owned table.
+- [ ] Test that one customer cannot read or change another customer's data.
+- [ ] Add role permissions (owner, team member, client) and server-side authorization.
+- [ ] Connect private document storage; enforce file size/type/signature checks and authorized short-lived downloads.
+- [ ] Add secure client invite/magic-link flow with expiring, revocable, single-purpose tokens.
+- [ ] Persist all requests, documents, comments, approvals and statuses in the database.
+- [ ] Add audit logs, deletion/retention rules, quotas and backup plan.
 
-- [ ] Define supported file types and checks.
-- [ ] Keep AI checks advisory; never auto-approve legal or financial documents.
-- [ ] Handle provider timeouts, malformed output, and unavailable services.
-- [ ] Avoid sending sensitive documents to an AI provider without clear consent and suitable data terms.
-- [ ] Keep human review and explainable results.
+**Phase gate:** Separate test accounts can sign in and use their own workspaces; unauthorized access to another workspace's records/files is blocked and tested.
 
-## Phase 6 — Billing and operations
+## Phase 3 — External APIs and automation
 
-- [ ] Choose payment provider and supported markets.
-- [ ] Verify webhook signatures and process events idempotently.
-- [ ] Enforce plan limits server-side.
-- [ ] Add privacy policy, terms, data-processing information, support, and cancellation flow.
-- [ ] Add error monitoring, structured logs, alerts, backups, and restore drills.
+**Goal:** Connect real providers only after the core product works.
 
-## Phase 7 — Launch gate
+- [ ] List every feature that genuinely needs an external API.
+- [ ] Prefer official free tiers, open-source/self-hosted options or low-cost providers with clear commercial-use terms.
+- [ ] Verify free-tier limits, rate limits, data retention, privacy, reliability and whether commercial use is allowed.
+- [ ] Email: connect a provider (for example Resend) and verify the sending domain.
+- [ ] WhatsApp: use the official WhatsApp Business Platform/provider; configure approved templates where required.
+- [ ] Reminders: queue jobs, retry safely, prevent duplicate sends and stop after completion/opt-out.
+- [ ] AI pre-check: connect a provider only if useful; keep results advisory and require human review.
+- [ ] Payments: choose Razorpay or Stripe based on launch country and eligibility; verify webhook signatures and enforce plans server-side.
+- [ ] Add provider failure handling, usage limits and a fallback path.
 
-- [ ] Unit, integration, browser, and end-to-end tests pass.
-- [ ] RLS and storage authorization tests pass.
-- [ ] Security review and dependency audit complete.
-- [ ] Accessibility and mobile usability review complete.
-- [ ] Production environment variables verified.
-- [ ] Restore and incident-response procedures documented.
-- [ ] Launch with a small pilot before general availability.
+**Phase gate:** Every integration has a real test, safe secret storage, rate-limit handling, error handling and a documented cost/limit.
 
-## Decisions still needed
+## Phase 4 — Security, reliability and full QA
 
-- Final product name/brand and target customer segment.
-- Email provider and WhatsApp provider.
-- AI provider and whether document content may be processed externally.
-- Payment provider and launch countries.
-- Data retention period and customer deletion policy.
+- [ ] Review authentication, authorization, RLS and tenant isolation.
+- [ ] Test upload/download permissions, file validation and private storage.
+- [ ] Add rate limits, abuse prevention, secure headers and dependency checks.
+- [ ] Protect against common web risks (XSS, CSRF where applicable, injection, IDOR and leaked secrets).
+- [ ] Add monitoring (for example Sentry), structured logs and actionable alerts.
+- [ ] Test backups and perform a restore drill.
+- [ ] Run unit, integration, end-to-end and mobile responsive tests.
+- [ ] Test keyboard accessibility, form labels and readable error states.
+- [ ] Add privacy policy, terms, support contact, data deletion and retention information.
+- [ ] Fix all release-blocking bugs and re-test regressions.
+
+**Phase gate:** No known critical/high security issue; core end-to-end tests pass; backup/restore and incident response are documented. “Zero bugs” cannot be guaranteed, so use monitoring and a bug-fix process.
+
+## Phase 5 — Claude Code design upgrade
+
+**Goal:** After the product flows and backend contracts are stable, improve the visual design without breaking working features.
+
+- [ ] Prepare a complete product brief, feature inventory, route map and screenshots.
+- [ ] Give Claude Code the architecture, design goals, constraints and acceptance tests.
+- [ ] Ask it to improve the design system, layout, typography, responsive behavior and micro-interactions.
+- [ ] Preserve API contracts, authentication, permissions and existing workflows.
+- [ ] Review every changed screen on mobile and desktop.
+- [ ] Re-run all tests and fix regressions before merging.
+
+## Phase 6 — Pilot and customer launch
+
+- [ ] Prepare demo workspace and onboarding guide.
+- [ ] Invite a small number of pilot users with consent.
+- [ ] Collect feedback and fix usability problems.
+- [ ] Confirm support, privacy, billing and cancellation flows.
+- [ ] Monitor errors, delivery failures, storage and provider usage.
+- [ ] Publish the launch only after the pilot is stable.
+
+## Technology plan
+
+| Area | Planned option | When |
+|---|---|---|
+| Frontend | Next.js | Phase 1 migration |
+| Hosting | Vercel | Existing deployment; connect new build carefully |
+| Database | Supabase PostgreSQL | Phase 2 |
+| Authentication | Supabase Auth | Phase 2 |
+| File storage | Private Supabase Storage | Phase 2 |
+| Email | Resend or another verified provider | Phase 3 |
+| WhatsApp | Official WhatsApp Business Platform/provider | Phase 3 |
+| AI | Provider with suitable privacy/terms; optional | Phase 3 |
+| Payments | Razorpay / Stripe, based on eligibility | Phase 3 |
+| Monitoring | Sentry or equivalent | Phase 4 |
+
+## Free API rule
+
+A free API is not automatically safe, unlimited or allowed for commercial SaaS. Before using one, check its official pricing, free-tier quota, commercial-use terms, privacy/data processing, rate limits and uptime. Never use leaked keys, scrape private endpoints, bypass limits, or put secret keys in browser code. Keep keys in Vercel server-side environment variables.
+
+## How we work
+
+1. Work on one phase at a time.
+2. Keep `main` as the current live version until the replacement is tested.
+3. Commit changes to `production-foundation` in small steps.
+4. After each task: run checks, test the feature, update this checklist and show the progress.
+5. Do not mark a feature done just because it looks finished.
+6. Do not collect real customer documents until Phase 2 security controls are in place.
+7. Do not redesign the whole site with Claude Code until the working flows and backend contracts are stable.
