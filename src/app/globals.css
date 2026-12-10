@@ -8,9 +8,13 @@
   }
 
   body {
-    background-color: #070913;
-    color: #f8fafc;
+    background-color: #ffffff;
+    color: #0f172a;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 }

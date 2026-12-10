@@ -1,38 +1,30 @@
 # FetchFlow
 
-FetchFlow is a client document collection and follow-up portal.
+**Client Document Collection & Automated Follow-up SaaS**
 
-## Project status
+> "Send one secure link. Collect documents. Review everything. Automate follow-ups."
 
-**Current status: frontend prototype — not production-ready.**
+FetchFlow helps Chartered Accountants, digital marketing agencies, legal consultants, loan teams, and onboarding teams collect verified client documents through zero-login magic links—without chasing clients over WhatsApp or email threads.
 
-The current `index.html` contains an interactive demonstration with sample records. It does not yet provide production authentication, tenant isolation, persistent customer data, private document storage, real magic links, email/WhatsApp delivery, AI document processing, or billing. Do not use it to collect real client documents until the production controls are implemented and verified.
+## Core Capabilities
 
-## Development
+- **Multi-Tenant Workspaces & Auth:** Supabase Auth + PostgreSQL Row-Level Security (`workspaces`, `workspace_members`).
+- **Zero-Login Client Portals:** Cryptographically random 256-bit magic links stored as SHA-256 hashes (`token_hash`), supporting expiry and single-use enforcement.
+- **Private Document Storage:** Direct browser-to-Cloudflare R2 uploads via 180-second presigned `PUT` URLs, server-side magic-byte signature verification, auto-renaming, and 1-click ZIP export.
+- **Review & Correction Loop:** Approve, reject, or request corrections per checklist item with automatic email notifications and immutable `audit_logs`.
+- **Automated Reminders:** Daily Vercel Cron (`/api/cron/reminders`) secured with `CRON_SECRET`, plus manual reminder & link rotation.
+- **AI Document Pre-Check:** Optional Gemini 2.5 Flash quality/type check (`humanReviewRequired: true` always enforced).
+- **Billing:** Stripe (USD) and Razorpay (INR) subscription checkout and HMAC-verified webhooks.
 
-Requirements: Node.js 22+
+## Quick Start
+
+1. Copy `.env.example` to `.env.local` and fill in Supabase, Cloudflare R2, and optional Resend/Gemini/Stripe/Razorpay keys.
+2. Run `supabase/migrations/202612100001_initial_schema.sql` and `202612100002_rls_policies.sql` in Supabase SQL Editor.
+3. Install dependencies and start dev server:
 
 ```bash
-npm test
+npm ci
+npm run dev
 ```
 
-The validation script checks basic document structure, duplicate static HTML IDs, and inline JavaScript syntax. It is a baseline check, not a complete browser, security, accessibility, or integration test suite.
-
-## Architecture plan
-
-The production implementation is planned in phases:
-
-1. Foundation and automated checks.
-2. Supabase project, database schema, authentication, and tenant-level authorization.
-3. Private document storage, upload validation, size/type limits, and secure download links.
-4. Server-side request workflows, client magic links, approvals, and audit events.
-5. Email and WhatsApp notification providers with retry and rate-limit handling.
-6. AI document pre-check with explicit limitations and human review.
-7. Billing, subscription entitlements, onboarding, support, privacy, and operational monitoring.
-8. End-to-end testing, security review, backup/recovery checks, and controlled production launch.
-
-See [Production Roadmap](docs/PRODUCTION-ROADMAP.md).
-
-## Security
-
-Read [SECURITY.md](SECURITY.md) before using this project with real customer data.
+See `docs/` for complete architecture, installation, testing, deployment, security, and limitation guides.
