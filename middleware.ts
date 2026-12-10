@@ -1,4 +1,3 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PREFIXES = [
@@ -18,17 +17,7 @@ function isProtectedPath(pathname: string) {
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
   const pathname = request.nextUrl.pathname;
-
-  if (!isProtectedPath(pathname)) {
-    // Public routes should remain available even if Supabase is unavailable.
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    if (!url || !anonKey) return response;
-  }
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const protectedPath = isProtectedPath(pathname);
 
   const redirectToLogin = () => {
     const loginUrl = request.nextUrl.clone();
@@ -36,38 +25,39 @@ export async function middleware(request: NextRequest) {
     loginUrl.searchParams.set("next", pathname);
 
     const redirect = NextResponse.redirect(loginUrl);
-    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    response.cookies.getAll().forEach((cookie) => {
+      redirect.cookies.set(cookie);
+    });
     return redirect;
   };
 
-  try {
-    if (!url || !anonKey) {
-      if (isProtectedPath(pathname)) return redirectToLogin();
-      return response;
-    }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    // Validate configuration before creating the Supabase client.
+  if (!url || !anonKey) {
+    return protectedPath ? redirectToLogin() : response;
+  }
+
+  try {
     new URL(url);
+
+    // Load the auth adapter at request time so a missing optional runtime
+    // package cannot prevent public pages from starting.
+    const { createServerClient } = await import("@supabase/ssr");
 
     const supabase = createServerClient(url, anonKey, {
       cookies: {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(
-          cookiesToSet: {
-            name: string;
-            value: string;
-            options: CookieOptions;
-          }[],
-        ) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value),
-          );
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => {
+            request.cookies.set(name, value);
+          });
           response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
         },
       },
     });
@@ -77,7 +67,7 @@ export async function middleware(request: NextRequest) {
       error,
     } = await supabase.auth.getUser();
 
-    if (isProtectedPath(pathname) && (error || !user)) {
+    if (protectedPath && (error || !user)) {
       return redirectToLogin();
     }
 
@@ -85,13 +75,12 @@ export async function middleware(request: NextRequest) {
   } catch (error) {
     console.error(
       "[middleware] Supabase session check failed:",
-      error instanceof Error ? error.name : "UnknownError",
+      error instanceof Error ? error.message : "UnknownError",
     );
 
-    if (isProtectedPath(pathname)) return redirectToLogin();
-
-    // Do not take public pages down because an auth provider is unavailable.
-    return response;
+    // Public pages must remain available if auth infrastructure is unavailable.
+    // Protected pages fail closed and never pass through unauthenticated.
+    return protectedPath ? redirectToLogin() : response;
   }
 }
 
