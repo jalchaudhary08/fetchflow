@@ -9,10 +9,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        obsidian: "#070913",
-        surface: "#0f1424",
-        indigoBrand: "#4f46e5",
-        violetBrand: "#7c3aed",
+        brand: {
+          50: "#eef2ff",
+          100: "#e0e7ff",
+          500: "#4f46e5",
+          600: "#4338ca",
+          700: "#3730a3",
+          900: "#1e1b4b",
+        },
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
