@@ -5,6 +5,7 @@ import { hashToken, isTokenUsable } from "@/lib/security/tokens";
 import { validateMagicBytes, validateUploadMetadata } from "@/lib/security/file-validation";
 import { fetchObjectBuffer } from "@/lib/storage/r2";
 import { recordAuditLog } from "@/lib/audit/logger";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 
 const confirmSchema = z.object({
   requestItemId: z.string().uuid(),
@@ -20,6 +21,12 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ token: string }> }
 ) {
+  const ipForLimit = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rateLimit = await checkRateLimit(`portal-confirm:${ipForLimit}`, 20, 60);
+  if (!rateLimit.allowed) {
+    return NextResponse.json({ error: "Too many confirmation attempts. Please wait a minute." }, { status: 429 });
+  }
+
   const admin = createAdminSupabaseClient();
   if (!admin) {
     return NextResponse.json({ error: "Database not configured." }, { status: 503 });
@@ -78,12 +85,30 @@ export async function POST(
     return NextResponse.json({ error: metaCheck.error }, { status: 400 });
   }
 
+  const { data: itemRow } = await admin
+    .from("request_items")
+    .select("id, status")
+    .eq("id", parsed.data.requestItemId)
+    .eq("request_id", reqRow.id)
+    .eq("workspace_id", reqRow.workspace_id)
+    .single();
+  if (!itemRow) {
+    return NextResponse.json({ error: "Checklist item not found." }, { status: 404 });
+  }
+  if (itemRow.status === "approved") {
+    return NextResponse.json({ error: "This checklist item has already been approved." }, { status: 409 });
+  }
+
   const objectBuffer = await fetchObjectBuffer(parsed.data.storageKey);
   if (!objectBuffer) {
     return NextResponse.json(
       { error: "Uploaded file could not be verified in private storage." },
       { status: 400 }
     );
+  }
+
+  if (objectBuffer.length !== parsed.data.sizeBytes) {
+    return NextResponse.json({ error: "Uploaded file size does not match the declared size." }, { status: 400 });
   }
 
   const magicValid = validateMagicBytes(
