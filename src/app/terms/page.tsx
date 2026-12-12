@@ -28,7 +28,7 @@ export default function TermsPage() {
           <h2>Suspension and termination</h2>
           <p>We may restrict or suspend access where reasonably necessary to protect users, investigate abuse, comply with law, address non-payment or prevent security risks. You may stop using the service and request account closure through support.</p>
           <h2>Changes and contact</h2>
-          <p>We may update these terms by publishing a revised version. Material changes will be communicated where required. The service operator's verified legal identity, business address and support contact must be completed before paid public launch. Use the Contact page for questions.</p>
+          <p>We may update these terms by publishing a revised version. Material changes will be communicated where required. The service operator&apos;s verified legal identity, business address and support contact must be completed before paid public launch. Use the Contact page for questions.</p>
         </div>
       </main>
       <Footer />
