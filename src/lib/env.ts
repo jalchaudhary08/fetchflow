@@ -28,6 +28,7 @@ export function getIntegrationStatus() {
         process.env.R2_BUCKET_NAME
     ),
     resend: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+    contactEmail: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL && process.env.SUPPORT_EMAIL),
     gemini: Boolean(process.env.GEMINI_API_KEY),
     whatsapp: Boolean(
       process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
