@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("FetchFlow Public Pages & Auth Guards", () => {
-  test("landing page renders hero, interactive sandbox, and pricing", async ({ page }) => {
+  test("landing page renders the current product overview and target audiences", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText(/Interactive Portal Sandbox/i)).toBeVisible();
-    await expect(page.getByText(/Starter/i).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /One Portal Instead of Endless Threads/i })).toBeVisible();
+    await expect(page.getByText(/Chartered Accountants/i)).toBeVisible();
   });
 
   test("unauthenticated access to /dashboard redirects to /login", async ({ page }) => {
