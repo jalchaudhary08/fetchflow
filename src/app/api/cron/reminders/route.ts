@@ -1,0 +1,106 @@
+import { NextResponse } from "next/server";
+import crypto from "node:crypto";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { sendTransactionalEmail } from "@/lib/email/resend";
+import { getPublicEnv } from "@/lib/env";
+
+function isValidCronSecret(authHeader: string | null): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !authHeader) return false;
+  const expected = `Bearer ${secret}`;
+  const bufA = Buffer.from(authHeader, "utf8");
+  const bufB = Buffer.from(expected, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export async function GET(request: Request) {
+  if (!isValidCronSecret(request.headers.get("authorization"))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = createAdminSupabaseClient();
+  if (!admin) {
+    return NextResponse.json({ error: "Database not configured." }, { status: 503 });
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // 1. Mark expired requests
+  await admin
+    .from("requests")
+    .update({ status: "expired" })
+    .in("status", ["pending", "in_review"])
+    .lt("expires_at", nowIso);
+
+  // 2. Find due reminders
+  const { data: dueRequests } = await admin
+    .from("requests")
+    .select(
+      "id, workspace_id, client_name, client_email, title, due_date, reminder_interval_hours, reminders_sent_count, workspace:workspaces(name, max_reminders_per_request, email_notifications_enabled)"
+    )
+    .in("status", ["pending", "in_review"])
+    .lte("next_reminder_at", nowIso)
+    .limit(50);
+
+  let sentCount = 0;
+  let skippedCount = 0;
+
+  for (const reqRow of dueRequests ?? []) {
+    const ws = reqRow.workspace as unknown as {
+      name: string;
+      max_reminders_per_request: number;
+      email_notifications_enabled: boolean;
+    } | null;
+
+    if (!ws || !ws.email_notifications_enabled) {
+      skippedCount += 1;
+      continue;
+    }
+
+    if (reqRow.reminders_sent_count >= ws.max_reminders_per_request) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL;
+    const result = await sendTransactionalEmail({
+      to: reqRow.client_email,
+      subject: `Gentle reminder: ${reqRow.title} (${ws.name})`,
+      html: `<p>Hi ${reqRow.client_name},</p><p>This is an automated reminder from <strong>${ws.name}</strong> to upload your remaining documents for <strong>${reqRow.title}</strong>${reqRow.due_date ? ` (due ${reqRow.due_date})` : ""}.</p><p>Use the secure portal link previously emailed to you, or reply to this email if you need a fresh link (${appUrl}).</p>`,
+    });
+
+    const nextReminder = new Date(
+      Date.now() + reqRow.reminder_interval_hours * 60 * 60 * 1000
+    ).toISOString();
+
+    await admin
+      .from("requests")
+      .update({
+        reminders_sent_count: reqRow.reminders_sent_count + 1,
+        last_reminded_at: nowIso,
+        next_reminder_at: nextReminder,
+      })
+      .eq("id", reqRow.id);
+
+    await admin.from("reminder_logs").insert({
+      workspace_id: reqRow.workspace_id,
+      request_id: reqRow.id,
+      channel: "email",
+      recipient: reqRow.client_email,
+      status: result.sent ? "sent" : "failed",
+      provider_message_id: result.messageId ?? null,
+      error_message: result.reason ?? null,
+    });
+
+    if (result.sent) sentCount += 1;
+    else skippedCount += 1;
+  }
+
+  return NextResponse.json({
+    ok: true,
+    processed: dueRequests?.length ?? 0,
+    sentCount,
+    skippedCount,
+  });
+}
