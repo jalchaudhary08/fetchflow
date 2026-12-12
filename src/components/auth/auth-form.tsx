@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type Mode = "login" | "signup" | "forgot" | "reset";
@@ -16,7 +16,6 @@ const copy = {
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -37,7 +36,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       if (mode === "login") {
         const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
         if (authError) throw authError;
-        const next = searchParams.get("next") || "/dashboard";
+        const next = new URLSearchParams(window.location.search).get("next") || "/dashboard";
         router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
         router.refresh();
       } else if (mode === "signup") {
