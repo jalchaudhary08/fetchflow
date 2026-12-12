@@ -4,7 +4,6 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { hashToken, isTokenUsable } from "@/lib/security/tokens";
 import { validateMagicBytes, validateUploadMetadata } from "@/lib/security/file-validation";
 import { fetchObjectBuffer } from "@/lib/storage/r2";
-import { recordAuditLog } from "@/lib/audit/logger";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 
 const confirmSchema = z.object({
@@ -125,60 +124,27 @@ export async function POST(
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
 
-  const { data: docRow, error: docErr } = await admin
-    .from("documents")
-    .insert({
-      workspace_id: reqRow.workspace_id,
-      request_id: reqRow.id,
-      request_item_id: parsed.data.requestItemId,
-      storage_key: parsed.data.storageKey,
-      original_filename: parsed.data.originalFilename,
-      renamed_filename: parsed.data.renamedFilename,
-      mime_type: parsed.data.mimeType,
-      size_bytes: parsed.data.sizeBytes,
-      uploaded_by_ip: ip,
-    })
-    .select("*")
-    .single();
+  const { data: docRow, error: docErr } = await admin.rpc("confirm_portal_document", {
+    p_request_id: reqRow.id,
+    p_workspace_id: reqRow.workspace_id,
+    p_request_item_id: parsed.data.requestItemId,
+    p_token_hash: tokenHash,
+    p_storage_key: parsed.data.storageKey,
+    p_original_filename: parsed.data.originalFilename,
+    p_renamed_filename: parsed.data.renamedFilename,
+    p_mime_type: parsed.data.mimeType,
+    p_size_bytes: parsed.data.sizeBytes,
+    p_uploaded_by_ip: ip,
+    p_client_note: parsed.data.clientNote || null,
+  });
 
   if (docErr || !docRow) {
+    const status = docErr?.code === "P0001" || docErr?.code === "23505" ? 409 : 500;
     return NextResponse.json(
-      { error: docErr?.message || "Failed to record document metadata." },
-      { status: 500 }
+      { error: docErr?.message || "Failed to confirm uploaded document." },
+      { status }
     );
   }
-
-  await admin
-    .from("request_items")
-    .update({
-      status: "uploaded",
-      rejection_reason: null,
-      client_note: parsed.data.clientNote || null,
-    })
-    .eq("id", parsed.data.requestItemId)
-    .eq("request_id", reqRow.id);
-
-  await admin
-    .from("requests")
-    .update({
-      status: "in_review",
-      used_at: reqRow.single_use ? new Date().toISOString() : reqRow.used_at,
-    })
-    .eq("id", reqRow.id);
-
-  await recordAuditLog({
-    workspaceId: reqRow.workspace_id,
-    requestId: reqRow.id,
-    actorType: "client",
-    actorId: null,
-    action: "client_document_uploaded",
-    metadata: {
-      documentId: docRow.id,
-      itemId: parsed.data.requestItemId,
-      renamedFilename: parsed.data.renamedFilename,
-    },
-    ipAddress: ip,
-  });
 
   return NextResponse.json({ document: docRow }, { status: 201 });
 }
