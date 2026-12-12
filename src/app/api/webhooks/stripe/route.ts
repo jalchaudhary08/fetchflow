@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       const workspaceId = subscription.metadata?.workspace_id || existing?.workspace_id;
       if (workspaceId) {
         const plan = isPlan(subscription.metadata?.plan) ? subscription.metadata.plan : (isPlan(existing?.plan) ? existing.plan : "pro");
-        const status = subscription.status as "incomplete" | "trialing" | "active" | "past_due" | "canceled" | "unpaid" | "paused";
+        const status = (subscription.status === "incomplete_expired" ? "canceled" : subscription.status) as "incomplete" | "trialing" | "active" | "past_due" | "canceled" | "unpaid" | "paused";
         const { error: subscriptionError } = await admin.from("subscriptions").upsert({
           workspace_id: workspaceId,
           provider: "stripe",
