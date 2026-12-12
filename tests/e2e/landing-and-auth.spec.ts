@@ -17,6 +17,6 @@ test.describe("FetchFlow Public Pages & Auth Guards", () => {
     const res = await request.get("/api/health");
     expect(res.ok()).toBeTruthy();
     const data = await res.json();
-    expect(data).toHaveProperty("status", "ok");
+    expect(data).toHaveProperty("ok", true);
   });
 });
