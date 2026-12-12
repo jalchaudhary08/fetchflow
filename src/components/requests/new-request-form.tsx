@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 type Item = { title: string; instructions: string; isRequired: boolean };
 const blankItem = (): Item => ({ title: "", instructions: "", isRequired: true });
 
-export function NewRequestForm() {
+export function NewRequestForm({ initialItems }: { initialItems?: Item[] }) {
   const router = useRouter();
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
@@ -16,7 +16,7 @@ export function NewRequestForm() {
   const [dueDate, setDueDate] = useState("");
   const [reminderIntervalHours, setReminderIntervalHours] = useState(48);
   const [singleUse, setSingleUse] = useState(false);
-  const [items, setItems] = useState<Item[]>([{ ...blankItem(), title: "Identity document" }]);
+  const [items, setItems] = useState<Item[]>(initialItems?.length ? initialItems : [{ ...blankItem(), title: "Identity document" }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [portalUrl, setPortalUrl] = useState("");
@@ -57,7 +57,7 @@ export function NewRequestForm() {
     <div className="mt-4 flex flex-wrap gap-3">
       <button type="button" onClick={() => navigator.clipboard.writeText(portalUrl)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Copy link</button>
       <button type="button" onClick={() => router.push("/requests")} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">View requests</button>
-      <button type="button" onClick={() => { setPortalUrl(""); setClientName(""); setClientEmail(""); setClientPhone(""); setTitle(""); setNotes(""); setDueDate(""); setItems([{ ...blankItem(), title: "Identity document" }]); }} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">Create another</button>
+      <button type="button" onClick={() => { setPortalUrl(""); setClientName(""); setClientEmail(""); setClientPhone(""); setTitle(""); setNotes(""); setDueDate(""); setItems(initialItems?.length ? initialItems : [{ ...blankItem(), title: "Identity document" }]); }} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">Create another</button>
     </div>
   </section>;
 
