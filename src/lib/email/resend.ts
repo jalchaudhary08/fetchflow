@@ -17,6 +17,7 @@ export async function sendTransactionalEmail(params: {
   to: string;
   subject: string;
   html: string;
+  replyTo?: string;
 }): Promise<EmailSendResult> {
   const resend = getResend();
   if (!resend) {
@@ -31,6 +32,7 @@ export async function sendTransactionalEmail(params: {
       from: resend.from,
       to: params.to,
       subject: params.subject,
+      ...(params.replyTo ? { replyTo: params.replyTo } : {}),
       html: params.html,
     });
 
