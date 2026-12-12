@@ -42,6 +42,14 @@ export async function POST(
     );
   }
 
+  if ((reqRow.reminders_sent_count || 0) >= ctx.workspace.max_reminders_per_request) {
+    return NextResponse.json({ error: "The reminder limit for this request has been reached." }, { status: 429 });
+  }
+
+  if (!ctx.workspace.email_notifications_enabled) {
+    return NextResponse.json({ error: "Email notifications are disabled for this workspace." }, { status: 409 });
+  }
+
   // Rotate magic-link token on manual reminder so a fresh usable link is delivered
   const { rawToken, tokenHash } = generateMagicToken();
   const nextExpiry = new Date(
@@ -51,7 +59,7 @@ export async function POST(
     Date.now() + reqRow.reminder_interval_hours * 60 * 60 * 1000
   ).toISOString();
 
-  await admin
+  const { error: updateError } = await admin
     .from("requests")
     .update({
       token_hash: tokenHash,
@@ -62,6 +70,10 @@ export async function POST(
     })
     .eq("id", requestId)
     .eq("workspace_id", ctx.workspace.id);
+
+  if (updateError) {
+    return NextResponse.json({ error: "Could not rotate the secure portal link. No reminder was sent." }, { status: 500 });
+  }
 
   const portalUrl = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/portal/${rawToken}`;
 
