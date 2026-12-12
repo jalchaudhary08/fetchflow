@@ -72,7 +72,12 @@ export async function POST(request: Request) {
     sort_order: idx,
   }));
 
-  await supabase.from("template_items").insert(items);
+  const { error: itemsError } = await supabase.from("template_items").insert(items);
+  if (itemsError) {
+    // Do not leave an empty template when its checklist failed to persist.
+    await supabase.from("templates").delete().eq("id", template.id).eq("workspace_id", ctx.workspace.id);
+    return NextResponse.json({ error: "Template checklist could not be saved. The incomplete template was rolled back." }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, templateId: template.id });
 }
