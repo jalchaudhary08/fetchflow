@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { hashToken } from "@/lib/security/tokens";
+import { hashToken, isTokenUsable } from "@/lib/security/tokens";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { fetchObjectBuffer } from "@/lib/storage/r2";
 import { runDocumentPrecheck } from "@/lib/ai/precheck";
@@ -35,12 +35,22 @@ export async function POST(
 
   const { data: reqRow } = await admin
     .from("requests")
-    .select("id, workspace_id, workspace:workspaces(plan)")
+    .select("id, workspace_id, status, expires_at, single_use, used_at, workspace:workspaces(plan)")
     .eq("token_hash", tokenHash)
     .single();
 
   if (!reqRow) {
     return NextResponse.json({ error: "Invalid portal link." }, { status: 404 });
+  }
+
+  const usability = isTokenUsable({ status: reqRow.status, expiresAt: reqRow.expires_at, singleUse: reqRow.single_use, usedAt: reqRow.used_at });
+  if (!usability.valid) {
+    return NextResponse.json({ error: usability.reason }, { status: 403 });
+  }
+
+  const tokenLimit = await checkRateLimit(`portal-precheck-token:${tokenHash}`, 8, 60);
+  if (!tokenLimit.allowed) {
+    return NextResponse.json({ error: "Too many AI pre-check attempts for this link. Please wait a minute." }, { status: 429 });
   }
 
   const workspacePlan = (reqRow.workspace as unknown as { plan?: string } | null)?.plan;
