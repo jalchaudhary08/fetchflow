@@ -41,12 +41,12 @@ export async function POST(request: Request) {
   let eventRowId = inserted?.id as string | undefined;
   if (insertError?.code === "23505") {
     const { data: existing } = await admin.from("webhook_events")
-      .select("id,status").eq("provider", "stripe").eq("event_id", event.id).maybeSingle();
+      .select("id,status,attempts").eq("provider", "stripe").eq("event_id", event.id).maybeSingle();
     if (!existing) return NextResponse.json({ error: "Could not verify webhook event state." }, { status: 500 });
     if (existing.status === "processed") return NextResponse.json({ received: true, duplicate: true });
     eventRowId = existing.id;
     await admin.from("webhook_events").update({
-      attempts: 2,
+      attempts: (existing.attempts ?? 1) + 1,
       status: "received",
       last_error: null,
     }).eq("id", eventRowId);
