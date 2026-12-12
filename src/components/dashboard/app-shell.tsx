@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, FileText, Settings, CreditCard, LogOut, Plus } from "lucide-react";
+import { LayoutDashboard, FileText, Settings, CreditCard, LogOut, Plus, Layers } from "lucide-react";
 import { useState } from "react";
 
 const links = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/requests", label: "Requests", icon: FileText },
+  { href: "/templates", label: "Templates", icon: Layers },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/billing", label: "Billing", icon: CreditCard },
 ];
