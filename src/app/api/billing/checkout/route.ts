@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import Razorpay from "razorpay";
 import { getActiveWorkspaceContext } from "@/lib/workspace/context";
 import { getPublicEnv } from "@/lib/env";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const checkoutSchema = z.object({
   plan: z.enum(["pro", "agency"]),
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid plan or provider." }, { status: 400 });
   }
 
-  const supabase = await import("@/lib/supabase/server").then((m) => m.createServerSupabaseClient());
+  const supabase = await createServerSupabaseClient();
   if (!supabase) return NextResponse.json({ error: "Database not configured." }, { status: 503 });
 
   const { data: currentSubscription, error: subscriptionLookupError } = await supabase
