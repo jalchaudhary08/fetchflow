@@ -142,3 +142,59 @@ A free API is not automatically safe, unlimited or allowed for commercial SaaS. 
 5. Do not mark a feature done just because it looks finished.
 6. Do not collect real customer documents until Phase 2 security controls are in place.
 7. Do not redesign the whole site with Claude Code until the working flows and backend contracts are stable.
+
+
+## Additional release-critical workstream (added 12 December 2026)
+
+These items are added to the existing phases; they are not considered complete until tested against the deployed Preview and documented with evidence.
+
+### A. Product completeness and UX
+- [ ] Request detail screen with checklist status, document preview/download, review decisions, audit history, reminder action and ZIP export.
+- [ ] Reusable templates: create, list, edit, duplicate, delete, and apply a saved template to a new request.
+- [ ] Request management: search, status filters, sorting, pagination, safe revoke/resend, and empty/loading/error states.
+- [ ] Client portal: upload progress, retry, clear validation, correction-request feedback, approved/rejected state, and expiry messaging.
+- [ ] Account profile, password change, email verification state, session expiry and account deletion flow.
+- [ ] Team invitations, roles, member removal, owner-only billing/settings and least-privilege permissions.
+- [ ] Responsive navigation, keyboard support, screen-reader labels, focus states and accessible form errors.
+
+### B. Security and privacy
+- [ ] Verify every API route's authentication, workspace scope, role authorization, schema validation and safe error output.
+- [ ] Test cross-workspace IDOR using at least two independent accounts and records.
+- [ ] Confirm all private document downloads require an authorized workspace check and short-lived signed URL.
+- [ ] Add object cleanup for failed/abandoned uploads and a scheduled orphan-file cleanup process.
+- [ ] Verify file content signatures, byte size, MIME, filename handling, storage-key ownership and upload limits.
+- [ ] Add rate limiting for public portal, confirmation, login-sensitive, reminder and contact endpoints with a durable shared store.
+- [ ] Add CSRF/origin protections where cookie-authenticated mutations need them; review security headers and CSP.
+- [ ] Review secret exposure, logs/PII redaction, webhook signature verification, webhook replay/idempotency and dependency vulnerabilities.
+- [ ] Publish privacy, terms, retention, export and deletion policies; define how customer documents are permanently removed.
+
+### C. Data integrity and tenancy
+- [ ] Make multi-step request/template creation transactional (database RPC) rather than relying only on best-effort compensating deletes.
+- [ ] Add safe idempotency for upload confirmation, reminders, webhook events and payment callbacks.
+- [ ] Enforce subscription entitlements server-side for request quotas, storage, AI and team seats.
+- [ ] Verify role-aware RLS policies for all tenanted tables and privileged server-role usage.
+- [ ] Add concurrent request/quota tests and prevent race conditions in single-use links and status transitions.
+- [ ] Add data retention and account deletion jobs with auditable completion.
+
+### D. Integrations and billing
+- [ ] Verify R2 bucket privacy, CORS, signed upload/download, maximum-size enforcement and lifecycle rules.
+- [ ] Verify Resend domain, delivery, bounce/complaint handling, retry policy and reminder opt-out behavior.
+- [ ] Complete Stripe and Razorpay lifecycle handling: activation, renewal, payment failure, grace period, cancellation, refund/chargeback where supported.
+- [ ] Store and deduplicate webhook event IDs; reject malformed and replayed events safely.
+- [ ] Add a billing portal/manage-subscription route and clear invoice/plan status.
+- [ ] Verify provider configuration separately in Preview and Production without exposing secrets.
+
+### E. Reliability, QA and operations
+- [ ] Add integration tests for database policies and API handlers, plus browser E2E tests for signup-to-upload-to-review-to-download.
+- [ ] Add mobile viewport regression checks and a manual control-by-control acceptance checklist.
+- [ ] Add error monitoring, structured logs, uptime checks, alert routing and provider health reporting.
+- [ ] Add database backup verification and a documented restore drill; define RPO/RTO targets.
+- [ ] Add performance checks for dashboard/request list, large files, ZIP exports and slow provider responses.
+- [ ] Add accessibility, SEO metadata, sitemap/robots review, legal footer links and contact/support readiness.
+- [ ] Run a controlled pilot with test documents first; do not use real customer documents until security gates pass.
+
+### Current observed implementation notes
+- The last verified CI run on commit `b2a98c1` passed HTML validation, TypeScript typecheck, unit tests and production build.
+- The repository route inventory still needs a fresh UI-to-API mapping. API handlers alone do not prove that a user-facing screen or workflow exists.
+- The Supabase security advisor returned no lints at the last inspection; this does not replace authorization tests or a security review.
+- External service configuration and real delivery/payment/storage tests remain separate release gates.
