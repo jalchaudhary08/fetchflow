@@ -6,6 +6,10 @@ import { recordAuditLog } from "@/lib/audit/logger";
 import { sendTransactionalEmail } from "@/lib/email/resend";
 import { getPublicEnv } from "@/lib/env";
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -122,7 +126,7 @@ export async function POST(
     await sendTransactionalEmail({
       to: reqRow.client_email,
       subject: `Action needed: ${itemRow.title} (${reqRow.title})`,
-      html: `<p>Hi ${reqRow.client_name},</p><p>Your uploaded document for <strong>${itemRow.title}</strong> needs an update:</p><blockquote>${parsed.data.reason}</blockquote><p>Please re-upload using the secure portal link previously shared with you from ${ctx.workspace.name} (${appUrl}).</p>`,
+      html: `<p>Hi ${escapeHtml(reqRow.client_name)},</p><p>Your uploaded document for <strong>${escapeHtml(itemRow.title)}</strong> needs an update:</p><blockquote>${escapeHtml(parsed.data.reason || "Please review and upload the document again.")}</blockquote><p>Please re-upload using the secure portal link previously shared with you from ${escapeHtml(ctx.workspace.name)} (<a href="${escapeHtml(appUrl)}">FetchFlow</a>).</p>`,
     });
   }
 
