@@ -16,6 +16,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (ctx.role !== "owner" && ctx.role !== "admin") {
+    return NextResponse.json({ error: "Only workspace owners or admins can manage billing." }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -26,6 +30,19 @@ export async function POST(request: Request) {
   const parsed = checkoutSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid plan or provider." }, { status: 400 });
+  }
+
+  const supabase = await import("@/lib/supabase/server").then((m) => m.createServerSupabaseClient());
+  if (!supabase) return NextResponse.json({ error: "Database not configured." }, { status: 503 });
+
+  const { data: currentSubscription, error: subscriptionLookupError } = await supabase
+    .from("subscriptions")
+    .select("status")
+    .eq("workspace_id", ctx.workspace.id)
+    .maybeSingle();
+  if (subscriptionLookupError) return NextResponse.json({ error: "Could not verify current billing status." }, { status: 503 });
+  if (currentSubscription && ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"].includes(currentSubscription.status)) {
+    return NextResponse.json({ error: "A subscription already exists for this workspace. Manage or resolve the current subscription before starting another checkout." }, { status: 409 });
   }
 
   const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL;
