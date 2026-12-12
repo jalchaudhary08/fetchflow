@@ -48,27 +48,33 @@ export async function POST(request: Request) {
   const { rawToken, tokenHash } = generateMagicToken();
   const expiresAt = new Date(Date.now() + ctx.workspace.default_link_expiry_days * 86400000).toISOString();
   const nextReminderAt = new Date(Date.now() + parsed.data.reminderIntervalHours * 3600000).toISOString();
-  const { data: createdReq, error: reqError } = await supabase.from("requests").insert({
-    workspace_id: ctx.workspace.id, created_by: ctx.user.id,
-    client_name: parsed.data.clientName, client_email: parsed.data.clientEmail,
-    client_phone: parsed.data.clientPhone || null, title: parsed.data.title,
-    notes: parsed.data.notes || null, token_hash: tokenHash, expires_at: expiresAt,
-    single_use: parsed.data.singleUse, due_date: parsed.data.dueDate || null,
-    reminder_interval_hours: parsed.data.reminderIntervalHours, next_reminder_at: nextReminderAt,
-  }).select("*").single();
-  if (reqError || !createdReq) return NextResponse.json({ error: reqError?.message || "Failed to create request." }, { status: 500 });
+  const { data: createdRequestId, error: createError } = await supabase.rpc("create_request_with_items", {
+    p_request: {
+      workspace_id: ctx.workspace.id,
+      client_name: parsed.data.clientName,
+      client_email: parsed.data.clientEmail,
+      client_phone: parsed.data.clientPhone || null,
+      title: parsed.data.title,
+      notes: parsed.data.notes || null,
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      single_use: parsed.data.singleUse,
+      due_date: parsed.data.dueDate || null,
+      reminder_interval_hours: parsed.data.reminderIntervalHours,
+      next_reminder_at: nextReminderAt,
+    },
+    p_items: parsed.data.items.map((item, idx) => ({
+      title: item.title,
+      instructions: item.instructions || null,
+      is_required: item.isRequired,
+      sort_order: idx,
+    })),
+  });
 
-  const itemRows = parsed.data.items.map((item, idx) => ({
-    request_id: createdReq.id, workspace_id: ctx.workspace.id, title: item.title,
-    instructions: item.instructions || null, is_required: item.isRequired, sort_order: idx,
-  }));
-  const { error: itemsError } = await supabase.from("request_items").insert(itemRows);
-  if (itemsError) {
-    // Compensate for the first insert so a failed checklist never leaves an unusable request behind.
-    await supabase.from("requests").delete().eq("id", createdReq.id).eq("workspace_id", ctx.workspace.id);
-    return NextResponse.json({ error: "Checklist items could not be saved. The incomplete request was rolled back; please try again." }, { status: 500 });
+  if (createError || !createdRequestId) {
+    return NextResponse.json({ error: createError?.message || "Failed to create request and checklist." }, { status: 500 });
   }
-
+  const requestId = createdRequestId as string;
   const portalUrl = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/portal/${rawToken}`;
   let emailStatus: { sent: boolean; reason?: string } = { sent: false, reason: "Email notifications disabled for workspace." };
   if (ctx.workspace.email_notifications_enabled) {
@@ -79,8 +85,8 @@ export async function POST(request: Request) {
     });
   }
   await recordAuditLog({
-    workspaceId: ctx.workspace.id, requestId: createdReq.id, actorType: "user", actorId: ctx.user.id,
-    action: "request.created", metadata: { title: parsed.data.title, clientEmail: parsed.data.clientEmail, itemCount: itemRows.length, emailSent: emailStatus.sent },
+    workspaceId: ctx.workspace.id, requestId, actorType: "user", actorId: ctx.user.id,
+    action: "request.created", metadata: { title: parsed.data.title, clientEmail: parsed.data.clientEmail, itemCount: parsed.data.items.length, emailSent: emailStatus.sent },
   });
-  return NextResponse.json({ ok: true, requestId: createdReq.id, portalUrl, emailStatus });
+  return NextResponse.json({ ok: true, requestId, portalUrl, emailStatus });
 }
