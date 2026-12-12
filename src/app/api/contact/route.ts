@@ -32,6 +32,7 @@ export async function POST(request: Request) {
 
   const result = await sendTransactionalEmail({
     to: toEmail,
+    replyTo: parsed.data.email,
     subject: `[FetchFlow Contact] ${parsed.data.name}`,
     html: `<p><strong>Name:</strong> ${escapeHtml(parsed.data.name)}</p>
       <p><strong>Email:</strong> ${escapeHtml(parsed.data.email)}</p>
