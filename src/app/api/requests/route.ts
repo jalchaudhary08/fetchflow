@@ -63,7 +63,11 @@ export async function POST(request: Request) {
     instructions: item.instructions || null, is_required: item.isRequired, sort_order: idx,
   }));
   const { error: itemsError } = await supabase.from("request_items").insert(itemRows);
-  if (itemsError) return NextResponse.json({ error: "Request created but checklist items failed to save." }, { status: 500 });
+  if (itemsError) {
+    // Compensate for the first insert so a failed checklist never leaves an unusable request behind.
+    await supabase.from("requests").delete().eq("id", createdReq.id).eq("workspace_id", ctx.workspace.id);
+    return NextResponse.json({ error: "Checklist items could not be saved. The incomplete request was rolled back; please try again." }, { status: 500 });
+  }
 
   const portalUrl = `${getPublicEnv().NEXT_PUBLIC_APP_URL}/portal/${rawToken}`;
   let emailStatus: { sent: boolean; reason?: string } = { sent: false, reason: "Email notifications disabled for workspace." };
