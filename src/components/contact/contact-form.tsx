@@ -1,16 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 export function ContactForm() {
+  const formRef = useRef<HTMLFormElement>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     setStatus("sending");
     setMessage("");
-    const form = new FormData(event.currentTarget);
+    const form = new FormData(formElement);
     const payload = {
       name: String(form.get("name") || ""),
       email: String(form.get("email") || ""),
@@ -27,7 +29,7 @@ export function ContactForm() {
       if (!response.ok) throw new Error(data.error || "Message could not be sent.");
       setStatus("sent");
       setMessage("Thanks — your message has been sent.");
-      event.currentTarget.reset();
+      formRef.current?.reset();
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Something went wrong.");
@@ -35,7 +37,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form ref={formRef} onSubmit={submit} className="space-y-4">
       <div><label htmlFor="contact-name" className="mb-1 block text-sm font-medium text-slate-200">Name</label><input id="contact-name" name="name" required minLength={2} maxLength={100} autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-obsidian px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500" /></div>
       <div><label htmlFor="contact-email" className="mb-1 block text-sm font-medium text-slate-200">Email</label><input id="contact-email" name="email" type="email" required maxLength={180} autoComplete="email" className="w-full rounded-lg border border-slate-700 bg-obsidian px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500" /></div>
       <div><label htmlFor="contact-company" className="mb-1 block text-sm font-medium text-slate-200">Company (optional)</label><input id="contact-company" name="company" maxLength={120} autoComplete="organization" className="w-full rounded-lg border border-slate-700 bg-obsidian px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500" /></div>
