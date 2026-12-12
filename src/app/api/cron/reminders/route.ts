@@ -4,6 +4,10 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { sendTransactionalEmail } from "@/lib/email/resend";
 import { getPublicEnv } from "@/lib/env";
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function isValidCronSecret(authHeader: string | null): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret || !authHeader) return false;
@@ -67,7 +71,7 @@ export async function GET(request: Request) {
     const result = await sendTransactionalEmail({
       to: reqRow.client_email,
       subject: `Gentle reminder: ${reqRow.title} (${ws.name})`,
-      html: `<p>Hi ${reqRow.client_name},</p><p>This is an automated reminder from <strong>${ws.name}</strong> to upload your remaining documents for <strong>${reqRow.title}</strong>${reqRow.due_date ? ` (due ${reqRow.due_date})` : ""}.</p><p>Use the secure portal link previously emailed to you, or reply to this email if you need a fresh link (${appUrl}).</p>`,
+      html: `<p>Hi ${escapeHtml(reqRow.client_name)},</p><p>This is an automated reminder from <strong>${escapeHtml(ws.name)}</strong> to upload your remaining documents for <strong>${escapeHtml(reqRow.title)}</strong>${reqRow.due_date ? ` (due ${escapeHtml(reqRow.due_date)})` : ""}.</p><p>Use the secure portal link previously emailed to you, or reply to this email if you need a fresh link (<a href="${escapeHtml(appUrl)}">FetchFlow</a>).</p>`,
     });
 
     const nextReminder = new Date(
