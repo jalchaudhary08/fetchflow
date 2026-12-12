@@ -58,6 +58,12 @@ export async function POST(request: Request) {
         workspace_id: ctx.workspace.id,
         plan: parsed.data.plan,
       },
+      subscription_data: {
+        metadata: {
+          workspace_id: ctx.workspace.id,
+          plan: parsed.data.plan,
+        },
+      },
     });
 
     return NextResponse.json({ checkoutUrl: session.url, provider: "stripe" });
