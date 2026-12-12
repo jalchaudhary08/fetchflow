@@ -22,7 +22,7 @@ export default function TermsPage() {
           <h2>Plans, billing and cancellation</h2>
           <p>Plan features and prices are displayed on the Billing page and at checkout. Paid subscriptions renew according to the billing interval shown by the payment provider until cancelled. You may request cancellation through the account billing controls or support. Unless the checkout terms say otherwise, cancellation stops the next renewal; access generally continues through the already-paid period. Taxes, currency conversion and payment-provider charges may apply as disclosed at checkout.</p>
           <h2>Third-party services</h2>
-          <p>Some features rely on third-party services such as Supabase, Cloudflare, Resend, Google Gemini, Stripe and Razorpay. Their availability and terms are outside FetchFlow's direct control. You may need to accept their terms to use related features.</p>
+          <p>Some features rely on third-party services such as Supabase, Cloudflare, Resend, Google Gemini, Stripe and Razorpay. Their availability and terms are outside FetchFlow&apos;s direct control. You may need to accept their terms to use related features.</p>
           <h2>Availability, disclaimers and liability</h2>
           <p>We aim to keep FetchFlow available and secure but do not promise uninterrupted or error-free operation. The service is provided subject to applicable law. To the extent permitted by law, implied warranties are excluded and liability is limited to direct loss caused by our proven breach, subject to any mandatory consumer rights that cannot be excluded.</p>
           <h2>Suspension and termination</h2>
