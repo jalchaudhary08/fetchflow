@@ -25,8 +25,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please complete all required fields.", issues: parsed.error.flatten() }, { status: 400 });
   }
 
-  const toEmail = process.env.RESEND_FROM_EMAIL;
-  if (!process.env.RESEND_API_KEY || !toEmail) {
+  const toEmail = process.env.SUPPORT_EMAIL;
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL || !toEmail) {
     return NextResponse.json({ error: "Email delivery is not configured yet. Please try again later." }, { status: 503 });
   }
 
