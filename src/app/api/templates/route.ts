@@ -45,39 +45,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: template, error: tplError } = await supabase
-    .from("templates")
-    .insert({
+  const { data: templateId, error: createError } = await supabase.rpc("create_template_with_items", {
+    p_template: {
       workspace_id: ctx.workspace.id,
       name: parsed.data.name,
       industry: parsed.data.industry,
       description: parsed.data.description || null,
-      created_by: ctx.user.id,
-    })
-    .select("*")
-    .single();
+    },
+    p_items: parsed.data.items.map((item, idx) => ({
+      title: item.title,
+      instructions: item.instructions || null,
+      is_required: item.isRequired,
+      sort_order: idx,
+    })),
+  });
 
-  if (tplError || !template) {
+  if (createError || !templateId) {
     return NextResponse.json(
-      { error: tplError?.message || "Failed to create template." },
+      { error: createError?.message || "Failed to create template and checklist." },
       { status: 500 }
     );
   }
 
-  const items = parsed.data.items.map((item, idx) => ({
-    template_id: template.id,
-    title: item.title,
-    instructions: item.instructions || null,
-    is_required: item.isRequired,
-    sort_order: idx,
-  }));
-
-  const { error: itemsError } = await supabase.from("template_items").insert(items);
-  if (itemsError) {
-    // Do not leave an empty template when its checklist failed to persist.
-    await supabase.from("templates").delete().eq("id", template.id).eq("workspace_id", ctx.workspace.id);
-    return NextResponse.json({ error: "Template checklist could not be saved. The incomplete template was rolled back." }, { status: 500 });
-  }
-
-  return NextResponse.json({ ok: true, templateId: template.id });
+  return NextResponse.json({ ok: true, templateId: templateId as string });
 }
