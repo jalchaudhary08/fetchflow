@@ -62,6 +62,21 @@ export async function POST(
     return NextResponse.json({ error: "Request not found." }, { status: 404 });
   }
 
+  const { data: currentItem, error: currentItemError } = await supabase
+    .from("request_items")
+    .select("id, status")
+    .eq("id", parsed.data.itemId)
+    .eq("request_id", requestId)
+    .eq("workspace_id", ctx.workspace.id)
+    .maybeSingle();
+
+  if (currentItemError || !currentItem) {
+    return NextResponse.json({ error: "Checklist item not found." }, { status: 404 });
+  }
+  if (currentItem.status !== "uploaded") {
+    return NextResponse.json({ error: "Only uploaded documents can be reviewed. Wait for the client to upload a file." }, { status: 409 });
+  }
+
   const { data: itemRow, error: itemErr } = await supabase
     .from("request_items")
     .update({
