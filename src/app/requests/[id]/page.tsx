@@ -14,10 +14,14 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     .select("id,title,client_name,client_email,status,due_date,created_at,expires_at")
     .eq("id", id).eq("workspace_id", ctx.workspace.id).maybeSingle();
   if (error || !request) notFound();
-  const [{ data: items }, { data: documents }] = await Promise.all([
+  const [{ data: items, error: itemsError }, { data: documents, error: documentsError }] = await Promise.all([
     supabase.from("request_items").select("id,title,instructions,is_required,status,rejection_reason").eq("request_id", id).eq("workspace_id", ctx.workspace.id).order("sort_order"),
     supabase.from("documents").select("id,request_item_id,original_filename,renamed_filename,mime_type,size_bytes,created_at,ai_precheck_status,ai_precheck_summary").eq("request_id", id).eq("workspace_id", ctx.workspace.id).order("created_at", { ascending: false }),
   ]);
+  if (itemsError || documentsError || !items || !documents) {
+    console.error("[requests/detail] Failed to load request documents:", itemsError?.message || documentsError?.message);
+    throw new Error("Request documents could not be loaded. Please refresh the page.");
+  }
   return <AppShell workspaceName={ctx.workspace.name} email={ctx.user.email || "Signed in"}>
     <div className="mx-auto max-w-5xl">
       <Link href="/requests" className="text-sm text-indigo-300 hover:text-indigo-200">← Back to requests</Link>
