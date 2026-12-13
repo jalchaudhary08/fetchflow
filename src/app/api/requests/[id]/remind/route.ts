@@ -26,7 +26,7 @@ export async function POST(
 
   const { data: reqRow, error } = await supabase
     .from("requests")
-    .select("*")
+    .select("id, status, reminders_sent_count, client_email, title, reminder_interval_hours, client_name, due_date")
     .eq("id", requestId)
     .eq("workspace_id", ctx.workspace.id)
     .single();
