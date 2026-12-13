@@ -1,65 +1,39 @@
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { ArrowRight, Menu, Sparkles } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 
 const navLinks = [
-  { href: "#overview", label: "How It Works" },
-  { href: "#who-its-for", label: "Who It's For" },
+  { href: "/features", label: "Features" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-obsidian/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white"
-        >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-extrabold text-white">
-            F
-          </span>
-          <span>FetchFlow</span>
+    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-obsidian/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center gap-3 font-display text-lg font-bold tracking-tight text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-base font-extrabold text-white shadow-lg shadow-indigo-950/50">F</span>
+          <span>FetchFlow<span className="ml-1 text-indigo-300">.</span></span>
         </Link>
-
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
-          {navLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-sm font-medium text-slate-300 transition-colors hover:text-white"
-            >
-              {item.label}
-            </Link>
-          ))}
+        <nav aria-label="Primary navigation" className="hidden items-center gap-8 lg:flex">
+          {navLinks.map((item) => <Link key={item.href} href={item.href} className="text-sm font-medium text-slate-300 transition hover:text-white">{item.label}</Link>)}
         </nav>
-
-        <div className="hidden items-center gap-3 md:flex">
-          <ButtonLink href="#get-started" variant="primary" size="sm">
-            Start Free
-          </ButtonLink>
+        <div className="hidden items-center gap-3 lg:flex">
+          <Link href="/login" className="px-3 py-2 text-sm font-semibold text-slate-300 transition hover:text-white">Log in</Link>
+          <ButtonLink href="/signup" size="sm"><span>Get started</span><ArrowRight className="h-4 w-4" /></ButtonLink>
         </div>
-
-        <details className="relative md:hidden">
-          <summary
-            aria-label="Toggle navigation menu"
-            className="inline-flex cursor-pointer list-none items-center justify-center rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-200 hover:bg-slate-800"
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+        <details className="group relative lg:hidden">
+          <summary aria-label="Open navigation menu" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-100 transition hover:bg-white/10">
+            <Menu className="h-5 w-5" />
           </summary>
-          <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-surface p-3 shadow-xl">
-            <nav aria-label="Mobile navigation" className="flex flex-col gap-2">
-              {navLinks.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 hover:text-white"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <ButtonLink href="#get-started" variant="primary" size="sm" className="mt-1 w-full">
-                Start Free
-              </ButtonLink>
+          <div className="absolute right-0 top-14 z-50 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#111827] p-3 shadow-2xl shadow-black/50">
+            <div className="flex items-center gap-2 border-b border-white/10 px-3 pb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500"><Sparkles className="h-3.5 w-3.5 text-violet-300" /> Explore FetchFlow</div>
+            <nav aria-label="Mobile navigation" className="mt-2 flex flex-col gap-1">
+              {navLinks.map((item) => <Link key={item.href} href={item.href} className="rounded-xl px-3 py-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06] hover:text-white">{item.label}</Link>)}
+              <Link href="/login" className="rounded-xl px-3 py-3 text-sm font-medium text-slate-200 hover:bg-white/[0.06]">Log in</Link>
+              <ButtonLink href="/signup" className="mt-1 w-full">Create your workspace <ArrowRight className="h-4 w-4" /></ButtonLink>
             </nav>
           </div>
         </details>
