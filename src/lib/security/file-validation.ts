@@ -40,7 +40,11 @@ export function validateMagicBytes(headerBytes: Uint8Array, claimedMime: string)
       headerBytes[0] === 0x89 &&
       headerBytes[1] === 0x50 &&
       headerBytes[2] === 0x4e &&
-      headerBytes[3] === 0x47
+      headerBytes[3] === 0x47 &&
+      headerBytes[4] === 0x0d &&
+      headerBytes[5] === 0x0a &&
+      headerBytes[6] === 0x1a &&
+      headerBytes[7] === 0x0a
     );
   }
 
