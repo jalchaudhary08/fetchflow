@@ -93,14 +93,19 @@ export async function POST(
     return NextResponse.json({ error: "Checklist item not found." }, { status: 404 });
   }
 
-  const { data: allItems } = await supabase
+  const { data: allItems, error: allItemsError } = await supabase
     .from("request_items")
     .select("is_required, status")
     .eq("request_id", requestId)
     .eq("workspace_id", ctx.workspace.id);
 
+  if (allItemsError || !allItems?.length) {
+    console.error("[requests/review] Failed to load checklist state:", allItemsError?.message || "No checklist items found.");
+    return NextResponse.json({ error: "Could not determine the request status. Please refresh and retry." }, { status: 500 });
+  }
+
   let nextRequestStatus = "in_review";
-  if (allItems && allItems.length > 0) {
+  if (allItems.length > 0) {
     const requiredItems = allItems.filter((i) => i.is_required);
     const allRequiredApproved =
       requiredItems.length > 0 && requiredItems.every((i) => i.status === "approved");
@@ -113,11 +118,16 @@ export async function POST(
     }
   }
 
-  await supabase
+  const { error: requestStatusError } = await supabase
     .from("requests")
     .update({ status: nextRequestStatus })
     .eq("id", requestId)
     .eq("workspace_id", ctx.workspace.id);
+
+  if (requestStatusError) {
+    console.error("[requests/review] Failed to update request status:", requestStatusError.message);
+    return NextResponse.json({ error: "The item was reviewed, but the request status could not be updated. Please refresh the request." }, { status: 500 });
+  }
 
   await recordAuditLog({
     workspaceId: ctx.workspace.id,
