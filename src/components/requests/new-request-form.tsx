@@ -20,6 +20,8 @@ export function NewRequestForm({ initialItems }: { initialItems?: Item[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [portalUrl, setPortalUrl] = useState("");
+  const [emailStatus, setEmailStatus] = useState<{ sent: boolean; reason?: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   function updateItem(index: number, patch: Partial<Item>) {
     setItems(current => current.map((item, i) => i === index ? { ...item, ...patch } : item));
@@ -39,6 +41,7 @@ export function NewRequestForm({ initialItems }: { initialItems?: Item[] }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create request.");
       setPortalUrl(result.portalUrl);
+      setEmailStatus(result.emailStatus ?? { sent: false, reason: "Email delivery status is unavailable." });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -53,11 +56,12 @@ export function NewRequestForm({ initialItems }: { initialItems?: Item[] }) {
   if (portalUrl) return <section className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-6">
     <h2 className="text-lg font-semibold text-emerald-200">Request created</h2>
     <p className="mt-2 text-sm text-emerald-100/80">Your private client portal link is ready. Share it only with the intended client.</p>
+    {emailStatus?.sent ? <p role="status" className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">Invitation email sent successfully.</p> : <p role="alert" className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">Invitation email was not sent{emailStatus?.reason ? ": " + emailStatus.reason : "."} Copy the secure link below and share it directly with your client.</p>}
     <div className="mt-4 break-all rounded-lg border border-emerald-500/20 bg-obsidian/50 p-3 text-sm text-white">{portalUrl}</div>
     <div className="mt-4 flex flex-wrap gap-3">
-      <button type="button" onClick={() => navigator.clipboard.writeText(portalUrl)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Copy link</button>
+      <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(portalUrl); setCopied(true); } catch { setCopied(false); } }} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">{copied ? "Copied" : "Copy link"}</button>
       <button type="button" onClick={() => router.push("/requests")} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">View requests</button>
-      <button type="button" onClick={() => { setPortalUrl(""); setClientName(""); setClientEmail(""); setClientPhone(""); setTitle(""); setNotes(""); setDueDate(""); setItems(initialItems?.length ? initialItems : [{ ...blankItem(), title: "Identity document" }]); }} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">Create another</button>
+      <button type="button" onClick={() => { setPortalUrl(""); setEmailStatus(null); setCopied(false); setClientName(""); setClientEmail(""); setClientPhone(""); setTitle(""); setNotes(""); setDueDate(""); setItems(initialItems?.length ? initialItems : [{ ...blankItem(), title: "Identity document" }]); }} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white">Create another</button>
     </div>
   </section>;
 
