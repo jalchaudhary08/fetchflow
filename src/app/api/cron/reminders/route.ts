@@ -31,14 +31,19 @@ export async function GET(request: Request) {
   const nowIso = new Date().toISOString();
 
   // 1. Mark expired requests
-  await admin
+  const { error: expiryError } = await admin
     .from("requests")
     .update({ status: "expired" })
     .in("status", ["pending", "in_review"])
     .lt("expires_at", nowIso);
 
+  if (expiryError) {
+    console.error("[cron/reminders] Failed to mark expired requests:", expiryError.message);
+    return NextResponse.json({ error: "Could not update expired requests." }, { status: 500 });
+  }
+
   // 2. Find due reminders
-  const { data: dueRequests } = await admin
+  const { data: dueRequests, error: dueRequestsError } = await admin
     .from("requests")
     .select(
       "id, workspace_id, client_name, client_email, title, due_date, reminder_interval_hours, reminders_sent_count, workspace:workspaces(name, max_reminders_per_request, email_notifications_enabled)"
@@ -47,8 +52,14 @@ export async function GET(request: Request) {
     .lte("next_reminder_at", nowIso)
     .limit(50);
 
+  if (dueRequestsError) {
+    console.error("[cron/reminders] Failed to fetch due reminders:", dueRequestsError.message);
+    return NextResponse.json({ error: "Could not fetch due reminders." }, { status: 500 });
+  }
+
   let sentCount = 0;
   let skippedCount = 0;
+  let failedCount = 0;
 
   for (const reqRow of dueRequests ?? []) {
     const ws = reqRow.workspace as unknown as {
@@ -78,16 +89,27 @@ export async function GET(request: Request) {
       Date.now() + reqRow.reminder_interval_hours * 60 * 60 * 1000
     ).toISOString();
 
-    await admin
+    // Failed delivery is retried after the configured interval, but it must
+    // not consume the workspace's reminder quota or update last_reminded_at.
+    const requestUpdate = result.sent
+      ? {
+          reminders_sent_count: reqRow.reminders_sent_count + 1,
+          last_reminded_at: nowIso,
+          next_reminder_at: nextReminder,
+        }
+      : { next_reminder_at: nextReminder };
+
+    const { error: updateError } = await admin
       .from("requests")
-      .update({
-        reminders_sent_count: reqRow.reminders_sent_count + 1,
-        last_reminded_at: nowIso,
-        next_reminder_at: nextReminder,
-      })
+      .update(requestUpdate)
       .eq("id", reqRow.id);
 
-    await admin.from("reminder_logs").insert({
+    if (updateError) {
+      console.error("[cron/reminders] Failed to update reminder schedule:", updateError.message);
+      failedCount += 1;
+    }
+
+    const { error: logError } = await admin.from("reminder_logs").insert({
       workspace_id: reqRow.workspace_id,
       request_id: reqRow.id,
       channel: "email",
@@ -97,14 +119,20 @@ export async function GET(request: Request) {
       error_message: result.reason ?? null,
     });
 
-    if (result.sent) sentCount += 1;
-    else skippedCount += 1;
+    if (logError) {
+      console.error("[cron/reminders] Failed to write reminder log:", logError.message);
+      failedCount += 1;
+    }
+
+    if (result.sent && !updateError) sentCount += 1;
+    else if (!result.sent) failedCount += 1;
   }
 
   return NextResponse.json({
-    ok: true,
+    ok: failedCount === 0,
     processed: dueRequests?.length ?? 0,
     sentCount,
     skippedCount,
-  });
+    failedCount,
+  }, { status: failedCount > 0 ? 207 : 200 });
 }

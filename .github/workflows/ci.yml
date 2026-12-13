@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, production-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, production-foundation]
 
 permissions:
   contents: read

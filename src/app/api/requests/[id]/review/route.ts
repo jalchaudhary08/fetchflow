@@ -62,62 +62,27 @@ export async function POST(
     return NextResponse.json({ error: "Request not found." }, { status: 404 });
   }
 
-  const { data: currentItem, error: currentItemError } = await supabase
-    .from("request_items")
-    .select("id, status")
-    .eq("id", parsed.data.itemId)
-    .eq("request_id", requestId)
-    .eq("workspace_id", ctx.workspace.id)
-    .maybeSingle();
+  const { data: reviewRows, error: reviewError } = await supabase.rpc("review_request_item", {
+    p_request_id: requestId,
+    p_workspace_id: ctx.workspace.id,
+    p_item_id: parsed.data.itemId,
+    p_decision: parsed.data.decision,
+    p_reason: parsed.data.reason || null,
+  });
 
-  if (currentItemError || !currentItem) {
-    return NextResponse.json({ error: "Checklist item not found." }, { status: 404 });
-  }
-  if (currentItem.status !== "uploaded") {
-    return NextResponse.json({ error: "Only uploaded documents can be reviewed. Wait for the client to upload a file." }, { status: 409 });
-  }
-
-  const { data: itemRow, error: itemErr } = await supabase
-    .from("request_items")
-    .update({
-      status: parsed.data.decision,
-      rejection_reason: parsed.data.reason || null,
-    })
-    .eq("id", parsed.data.itemId)
-    .eq("request_id", requestId)
-    .eq("workspace_id", ctx.workspace.id)
-    .select("id, title, status")
-    .single();
-
-  if (itemErr || !itemRow) {
-    return NextResponse.json({ error: "Checklist item not found." }, { status: 404 });
+  if (reviewError || !reviewRows?.length) {
+    const code = reviewError?.code;
+    const status = code === "P0002" ? 404 : code === "P0001" ? 409 : code === "22023" ? 400 : 500;
+    console.error("[requests/review] Atomic review failed:", reviewError?.message || "No review result returned.");
+    return NextResponse.json(
+      { error: status === 404 ? "Request or checklist item not found." : status === 409 ? "Only uploaded documents can be reviewed." : status === 400 ? "A valid review decision and reason are required." : "Could not complete the document review. Please try again." },
+      { status }
+    );
   }
 
-  const { data: allItems } = await supabase
-    .from("request_items")
-    .select("is_required, status")
-    .eq("request_id", requestId)
-    .eq("workspace_id", ctx.workspace.id);
-
-  let nextRequestStatus = "in_review";
-  if (allItems && allItems.length > 0) {
-    const requiredItems = allItems.filter((i) => i.is_required);
-    const allRequiredApproved =
-      requiredItems.length > 0 && requiredItems.every((i) => i.status === "approved");
-    if (allRequiredApproved) {
-      nextRequestStatus = "completed";
-    } else if (
-      allItems.some((i) => i.status === "rejected" || i.status === "correction_requested")
-    ) {
-      nextRequestStatus = "pending";
-    }
-  }
-
-  await supabase
-    .from("requests")
-    .update({ status: nextRequestStatus })
-    .eq("id", requestId)
-    .eq("workspace_id", ctx.workspace.id);
+  const reviewResult = reviewRows[0];
+  const itemRow = { id: reviewResult.item_id, title: reviewResult.item_title, status: reviewResult.item_status };
+  const nextRequestStatus = reviewResult.request_status;
 
   await recordAuditLog({
     workspaceId: ctx.workspace.id,

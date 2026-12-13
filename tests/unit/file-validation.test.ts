@@ -28,6 +28,15 @@ describe("File Validation & Magic Bytes", () => {
     ).toBe(true);
   });
 
+  it("rejects malformed PNG signatures", () => {
+    expect(
+      validateMagicBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]), "image/png")
+    ).toBe(false);
+    expect(
+      validateMagicBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), "image/png")
+    ).toBe(false);
+  });
+
   it("rejects spoofed HTML/executable bytes disguised as PDF", () => {
     const htmlBytes = new TextEncoder().encode("<script>alert(1)</script>");
     expect(validateMagicBytes(htmlBytes, "application/pdf")).toBe(false);

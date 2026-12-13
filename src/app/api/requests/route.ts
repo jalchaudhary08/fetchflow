@@ -39,9 +39,13 @@ export async function POST(request: Request) {
   }
 
   const planSpec = getPlanSpec(ctx.workspace.plan);
-  const { count } = await supabase.from("requests").select("id", { count: "exact", head: true })
+  const { count, error: countError } = await supabase.from("requests").select("id", { count: "exact", head: true })
     .eq("workspace_id", ctx.workspace.id).in("status", ["pending", "in_review"]);
-  if ((count ?? 0) >= planSpec.maxActiveRequests) {
+  if (countError || count === null) {
+    console.error("[requests] Failed to verify active request quota:", countError?.message);
+    return NextResponse.json({ error: "Could not verify your active request limit. Please try again." }, { status: 503 });
+  }
+  if (count >= planSpec.maxActiveRequests) {
     return NextResponse.json({ error: `Active request limit (${planSpec.maxActiveRequests}) reached for your ${planSpec.name} plan. Upgrade in Billing to create more.` }, { status: 403 });
   }
 
